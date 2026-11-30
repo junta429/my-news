@@ -133,6 +133,12 @@ button,input{font:inherit;color:inherit}
 .pill{display:inline-flex;align-items:center;font-size:11px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
 .pill.p-carp{background:var(--carp-soft);color:var(--carp)}
 .pill.p-general{background:var(--news-soft);color:var(--news)}
+.pill.p-sports{background:var(--warn-soft);color:var(--warn)}
+.t-sports{background:var(--warn)}
+.ic-sports{background:var(--warn-soft);color:var(--warn)}
+.subseg{background:var(--surface);border:1px solid var(--line)}
+.subseg button{font-size:15px;padding:10px 14px}
+.subseg button[aria-selected="true"]{background:var(--accent);color:var(--on-accent);box-shadow:none}
 .pill.p-tech{background:var(--tech-soft);color:var(--tech)}
 .side{display:grid;justify-items:end;gap:6px}
 .side img{width:84px;height:58px;object-fit:cover;border-radius:10px;background:var(--surface-2)}
@@ -210,15 +216,19 @@ const ICONS = {
   carp: '<circle cx="12" cy="12" r="8.5"/><path d="M7.2 6.6c2.2 2.6 2.2 8.2 0 10.8M16.8 6.6c-2.2 2.6-2.2 8.2 0 10.8"/>',
   general: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M8 9h8M8 12.5h8M8 16h5"/>',
   tech: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2.5v2.5M15 2.5v2.5M9 19v2.5M15 19v2.5M2.5 9h2.5M2.5 15h2.5M19 9h2.5M19 15h2.5"/>',
+  sports: '<circle cx="12" cy="12" r="8.5"/><path d="M7.2 6.6c2.2 2.6 2.2 8.2 0 10.8M16.8 6.6c-2.2 2.6-2.2 8.2 0 10.8"/>',
   saved: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
   other: '<circle cx="12" cy="12" r="8.5"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.other}</svg>`;
 const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>';
-const HERO = { carp: ["C", "広島東洋カープの最新情報"], general: ["新", "国内外の主要ニュース"], tech: ["IT", "テクノロジー・IT系ニュース"], saved: ["★", "あとで読む記事"] };
-const kindOf = (id) => (["carp", "general", "tech"].includes(id) ? id : "other");
+const HERO = { sports: ["", "全般・野球・カープ"], carp: ["C", "広島東洋カープの最新情報"], general: ["新", "国内外の主要ニュース"], tech: ["IT", "テクノロジー・IT系ニュース"], saved: ["★", "あとで読む記事"] };
+const kindOf = (id) => (["carp", "general", "tech"].includes(id) ? id : ["sports", "baseball"].includes(id) ? "sports" : "other");
+const GROUPS = { sports: "スポーツ", baseball: "スポーツ", carp: "スポーツ" };
+const groupOf = (id) => { const c = cat(id); return c && c.group ? "g-" + c.group : null; };
+const members = (tab) => (String(tab).startsWith("g-") ? S.data.categories.filter((c) => "g-" + c.group === tab) : []);
 
-const S = { data: null, tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
+const S = { data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "#");
 
 const rel = (iso) => {
@@ -246,17 +256,23 @@ function toast(msg) {
 }
 
 function newCount(id) {
+  if (members(id).length) return members(id).reduce((n, c) => n + newCount(c.id), 0);
   const c = cat(id); if (!c) return 0;
   const since = S.seen[id] || 0;
   return c.items.filter((i) => i.date && Date.parse(i.date) > since).length;
 }
 
 function renderTabs() {
-  const tabs = [{ id: "home", name: "ホーム" }, ...S.data.categories.map((c) => ({ id: c.id, name: c.name })), { id: "saved", name: "保存" }];
+  const top = [];
+  for (const c of S.data.categories) {
+    const id = c.group ? "g-" + c.group : c.id;
+    if (!top.some((t) => t.id === id)) top.push({ id, name: c.group ? c.groupName || c.group : c.name });
+  }
+  const tabs = [{ id: "home", name: "ホーム" }, ...top, { id: "saved", name: "保存" }];
   if (!tabs.some((t) => t.id === S.tab)) S.tab = "home";
   $("#tabs").innerHTML = tabs.map((t) => {
-    const n = t.id !== S.tab && cat(t.id) && S.seen[t.id] ? newCount(t.id) : 0;
-    return `<button data-tab="${esc(t.id)}" ${t.id === S.tab ? 'aria-current="page"' : ""}>${svg(ICONS[t.id] ? t.id : "other")}<span>${esc(t.name)}</span>${n ? `<span class="dot">${n > 99 ? "99+" : n}</span>` : ""}</button>`;
+    const n = t.id !== S.tab && (cat(t.id) || members(t.id).length) ? newCount(t.id) : 0;
+    return `<button data-tab="${esc(t.id)}" ${t.id === S.tab ? 'aria-current="page"' : ""}>${svg(ICONS[t.id.replace(/^g-/, "")] ? t.id.replace(/^g-/, "") : "other")}<span>${esc(t.name)}</span>${n ? `<span class="dot">${n > 99 ? "99+" : n}</span>` : ""}</button>`;
   }).join("");
 }
 
@@ -301,10 +317,11 @@ function viewHome() {
     const hits = everything().filter(match);
     return `<p class="muted">「${esc(S.q)}」の記事 <b class="num">${hits.length}</b> 件</p>${list(hits.slice(0, S.limit), true) || '<div class="card empty">見つかりませんでした</div>'}${moreBtn(hits.length)}`;
   }
-  const secs = S.data.categories.map((c) => {
+  const order = ["carp", ...S.data.categories.map((c) => c.id).filter((id) => id !== "carp")];
+  const secs = order.map(cat).filter(Boolean).map((c) => {
     const items = withCat(c).slice(c.id === "carp" ? 5 : 0).slice(0, 4);
     if (!items.length) return "";
-    return `<section class="sec"><div class="sec-h"><h2><span class="tag t-${kindOf(c.id)}"></span>${esc(c.name)}</h2><button class="linkbtn" data-tab="${esc(c.id)}">もっと見る ›</button></div>${list(items, false)}</section>`;
+    return `<section class="sec"><div class="sec-h"><h2><span class="tag t-${kindOf(c.id)}"></span>${esc(c.group && c.id !== "carp" ? (c.groupName || "") + "・" + c.name : c.name)}</h2><button class="linkbtn" data-tab="${esc(c.id)}">もっと見る ›</button></div>${list(items, false)}</section>`;
   }).join("");
   return greeting() + pickup() + secs;
 }
@@ -315,7 +332,16 @@ function hero(id, name, n) {
 }
 const moreBtn = (total) => total > S.limit ? `<button class="btn more" data-more>もっと読み込む（あと <span class="num">${total - S.limit}</span> 件）</button>` : "";
 
-function viewCategory(c) {
+function viewGroup(g) {
+  const ms = members(g);
+  if (!ms.some((c) => c.id === S.sub)) S.sub = ms[0].id;
+  const c = cat(S.sub);
+  const total = ms.reduce((n, m) => n + m.items.length, 0);
+  const subs = `<div class="seg subseg" role="tablist">${ms.map((m) => `<button role="tab" data-sub="${esc(m.id)}" aria-selected="${m.id === S.sub}">${esc(m.name)}<span class="c">${m.items.length}</span></button>`).join("")}</div>`;
+  return hero(g.slice(2), ms[0].groupName || g.slice(2), total) + subs + viewCategory(c, true);
+}
+
+function viewCategory(c, inGroup) {
   const all = withCat(c);
   const sources = [...new Set(all.map((i) => i.feed || i.source))];
   if (S.src && !sources.includes(S.src)) S.src = "";
@@ -324,7 +350,7 @@ function viewCategory(c) {
     const n = s ? all.filter((i) => (i.feed || i.source) === s).length : all.length;
     return `<button role="tab" data-src="${esc(s)}" aria-selected="${S.src === s}">${s ? esc(s.replace(/^Googleニュース「(.+)」$/, "Googleニュース")) : "すべて"}<span class="c">${n}</span></button>`;
   }).join("")}</div>` : "";
-  return hero(c.id, c.name, items.length) + seg +
+  return (inGroup ? "" : hero(c.id, c.name, items.length)) + seg +
     (list(items.slice(0, S.limit), false) || `<div class="card empty">${S.q ? "見つかりませんでした" : "まだ記事がありません"}</div>`) + moreBtn(items.length);
 }
 
@@ -338,8 +364,9 @@ function render() {
   if (!S.data) return;
   renderTabs();
   const c = cat(S.tab);
+  const isGroup = !c && members(S.tab).length > 0;
   const errs = (S.data.errors || []).length ? `<div class="banner">一部の配信元から取得できませんでした：${S.data.errors.map((e) => esc(e.feed)).join("、")}</div>` : "";
-  const body = S.tab === "home" ? viewHome() : S.tab === "saved" ? viewSaved() : c ? viewCategory(c) : "";
+  const body = S.tab === "home" ? viewHome() : S.tab === "saved" ? viewSaved() : isGroup ? viewGroup(S.tab) : c ? viewCategory(c) : "";
   $("#app").innerHTML = `<div class="view">${S.tab === "home" ? errs : ""}${body}</div><p class="foot">ニュースは各配信元のRSSから定期的に自動で集めています</p>`;
   const car = $("#carousel");
   if (car) car.addEventListener("scroll", () => {
@@ -348,17 +375,25 @@ function render() {
   }, { passive: true });
 }
 
+function markSeen() {
+  const id = members(S.tab).length ? S.sub : S.tab;
+  if (cat(id)) { S.seen[id] = Date.now(); store.set(K.seen, S.seen); }
+}
 function go(tab) {
-  if (cat(S.tab)) { S.seen[S.tab] = Date.now(); store.set(K.seen, S.seen); }
-  S.tab = tab; S.src = ""; S.limit = 30; store.set(K.tab, tab);
-  if (cat(tab)) { S.seen[tab] = Date.now(); store.set(K.seen, S.seen); }
+  markSeen();
+  const g = groupOf(tab);
+  if (g) { S.sub = tab; tab = g; }
+  S.tab = tab; S.src = ""; S.limit = 30; store.set(K.tab, tab); store.set("mynews:sub", S.sub);
+  if (members(tab).length && !members(tab).some((c) => c.id === S.sub)) S.sub = members(tab)[0].id;
+  markSeen();
   render(); $("#scroller").scrollTop = 0;
 }
 
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-tab],[data-star],[data-src],[data-more]");
+  const t = e.target.closest("[data-tab],[data-star],[data-src],[data-more],[data-sub]");
   if (!t) return;
   if (t.dataset.tab !== undefined) return go(t.dataset.tab);
+  if (t.dataset.sub !== undefined) { markSeen(); S.sub = t.dataset.sub; S.src = ""; S.limit = 30; store.set("mynews:sub", S.sub); markSeen(); return render(); }
   if (t.dataset.src !== undefined) { S.src = t.dataset.src; S.limit = 30; return render(); }
   if (t.dataset.more !== undefined) { S.limit += 30; return render(); }
   const link = t.dataset.star;
@@ -389,7 +424,7 @@ function tidy(i) {
 }
 function dedupe(a) { const seen = new Set(); return a.filter((i) => { const k = i.title.replace(/\s/g, ""); return !seen.has(k) && seen.add(k); }); }
 function applyData(d) {
-  S.data = { ...d, categories: (d.categories || []).map((c) => ({ ...c, items: dedupe((c.items || []).map(tidy)) })) };
+  S.data = { ...d, categories: (d.categories || []).map((c) => ({ ...c, group: c.group || (GROUPS[c.id] ? "sports" : undefined), groupName: c.groupName || GROUPS[c.id], items: dedupe((c.items || []).map(tidy)) })) };
   const t = new Date(d.updatedAt);
   $("#updated").innerHTML = `<span class="num">${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}</span> 更新`;
   $("#updated").title = t.toLocaleString("ja-JP");
