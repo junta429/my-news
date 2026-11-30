@@ -396,10 +396,7 @@ function viewCategory(c, inGroup) {
   const sources = [...new Set(all.map((i) => i.feed || i.source))];
   if (S.src && !sources.includes(S.src)) S.src = "";
   const items = all.filter((i) => (!S.src || (i.feed || i.source) === S.src) && match(i));
-  const seg = sources.length > 1 ? `<div class="seg" role="tablist">${["", ...sources].map((s) => {
-    const n = s ? all.filter((i) => (i.feed || i.source) === s).length : all.length;
-    return `<button role="tab" data-src="${esc(s)}" aria-selected="${S.src === s}">${s ? esc(s.replace(/^Googleニュース「(.+)」$/, "$1")) : "すべて"}<span class="c">${n}</span></button>`;
-  }).join("")}</div>` : "";
+  const seg = "";
   return (inGroup ? "" : hero(c.id, c.name, items.length)) + seg +
     (list(items.slice(0, S.limit), false) || `<div class="card empty">${S.q ? "見つかりませんでした" : "まだ記事がありません"}</div>`) + moreBtn(items.length);
 }
@@ -472,7 +469,7 @@ function tidy(i) {
   if (summary && summary.replace(/\s/g, "").startsWith(head)) summary = "";
   return { ...i, title, source, summary, feed };
 }
-function dedupe(a) { const seen = new Set(); return a.filter((i) => { const k = i.title.replace(/\s/g, ""); return !seen.has(k) && seen.add(k); }); }
+function dedupe(a) { const seen = new Set(); return a.filter((i) => { const k = i.title.replace(/[（(][^（()）]*[)）]\s*$/, "").replace(/[\s「」『』"“”]/g, "").slice(0, 28); return !seen.has(k) && seen.add(k); }); }
 function applyData(d) {
   S.data = { ...d, categories: (d.categories || []).map((c) => ({ ...c, group: c.group || (GROUPS[c.id] ? "sports" : undefined), groupName: c.groupName || GROUPS[c.id], items: dedupe((c.items || []).map(tidy)) })) };
   const t = new Date(d.updatedAt);
