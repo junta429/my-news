@@ -1,6 +1,6 @@
 {
   "title": "マイニュース",
-  "maxItemsPerFeed": 30,
+  "maxItemsPerFeed": 25,
   "categories": [
     {
       "id": "sports",
@@ -131,6 +131,54 @@
       ]
     },
     {
+      "id": "region-yashio",
+      "name": "八潮市周辺",
+      "group": "region",
+      "groupName": "地域",
+      "feeds": [
+        {
+          "name": "Googleニュース「八潮市」",
+          "url": "https://news.google.com/rss/search?q=%E5%85%AB%E6%BD%AE%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
+        },
+        {
+          "name": "Googleニュース「草加・三郷・越谷」",
+          "url": "https://news.google.com/rss/search?q=%E8%8D%89%E5%8A%A0%E5%B8%82%20OR%20%E4%B8%89%E9%83%B7%E5%B8%82%20OR%20%E8%B6%8A%E8%B0%B7%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
+        }
+      ]
+    },
+    {
+      "id": "region-chiba",
+      "name": "千葉市周辺",
+      "group": "region",
+      "groupName": "地域",
+      "feeds": [
+        {
+          "name": "Googleニュース「千葉市」",
+          "url": "https://news.google.com/rss/search?q=%E5%8D%83%E8%91%89%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
+        },
+        {
+          "name": "Googleニュース「市原・四街道・習志野」",
+          "url": "https://news.google.com/rss/search?q=%E5%B8%82%E5%8E%9F%E5%B8%82%20OR%20%E5%9B%9B%E8%A1%97%E9%81%93%E5%B8%82%20OR%20%E7%BF%92%E5%BF%97%E9%87%8E%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
+        }
+      ]
+    },
+    {
+      "id": "region-fukuyama",
+      "name": "福山市周辺",
+      "group": "region",
+      "groupName": "地域",
+      "feeds": [
+        {
+          "name": "Googleニュース「福山市」",
+          "url": "https://news.google.com/rss/search?q=%E7%A6%8F%E5%B1%B1%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
+        },
+        {
+          "name": "Googleニュース「尾道・府中・笠岡」",
+          "url": "https://news.google.com/rss/search?q=%E5%B0%BE%E9%81%93%E5%B8%82%20OR%20%E5%BA%9C%E4%B8%AD%E5%B8%82%20%E5%BA%83%E5%B3%B6%20OR%20%E7%AC%A0%E5%B2%A1%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
+        }
+      ]
+    },
+    {
       "id": "general",
       "name": "総合",
       "feeds": [
@@ -145,22 +193,6 @@
       ],
       "group": "news",
       "groupName": "ニュース"
-    },
-    {
-      "id": "local",
-      "name": "八潮周辺",
-      "group": "news",
-      "groupName": "ニュース",
-      "feeds": [
-        {
-          "name": "Googleニュース「八潮市」",
-          "url": "https://news.google.com/rss/search?q=%E5%85%AB%E6%BD%AE%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
-        },
-        {
-          "name": "Googleニュース「草加・三郷・越谷」",
-          "url": "https://news.google.com/rss/search?q=%E8%8D%89%E5%8A%A0%E5%B8%82%20OR%20%E4%B8%89%E9%83%B7%E5%B8%82%20OR%20%E8%B6%8A%E8%B0%B7%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
-        }
-      ]
     },
     {
       "id": "tech",

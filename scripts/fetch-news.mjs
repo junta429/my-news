@@ -73,7 +73,12 @@ async function fetchFeed(feed) {
     .slice(0, MAX)
     .map((i) => {
       const t = Date.parse(i.date);
-      return { ...i, date: Number.isNaN(t) ? null : new Date(t).toISOString(), source: feed.name };
+      const head = i.title.replace(/\s/g, "").slice(0, 12);
+      const summary = i.summary && !i.summary.replace(/\s/g, "").startsWith(head) ? i.summary : "";
+      const o = { title: i.title, link: i.link, date: Number.isNaN(t) ? null : new Date(t).toISOString(), source: feed.name };
+      if (summary) o.summary = summary;
+      if (i.image) o.image = i.image;
+      return o;
     });
 }
 
@@ -97,3 +102,19 @@ for (const cat of config.categories) {
 
 await mkdir(new URL("../site/data/", import.meta.url), { recursive: true });
 await writeFile(new URL("../site/data/news.json", import.meta.url), JSON.stringify(out, null, 2));
+
+// Claude上のアプリ用：データベースの1件あたりの上限(256KB)に収まるよう、タブごとに分けて保存
+const dbDir = new URL("../site/data/db/", import.meta.url);
+await mkdir(dbDir, { recursive: true });
+const groups = new Map();
+for (const c of out.categories) {
+  const key = c.group ? "g-" + c.group : c.id;
+  if (!groups.has(key)) groups.set(key, []);
+  groups.get(key).push(c);
+}
+await writeFile(new URL("meta.json", dbDir), JSON.stringify({ title: out.title, updatedAt: out.updatedAt, errors: out.errors, order: [...groups.keys()] }));
+for (const [key, categories] of groups) {
+  const body = JSON.stringify({ updatedAt: out.updatedAt, categories });
+  if (body.length > 250000) console.warn(`! ${key} が大きすぎます (${body.length} bytes)`);
+  await writeFile(new URL(`${key}.json`, dbDir), body);
+}
