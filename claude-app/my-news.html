@@ -149,6 +149,14 @@ button,input{font:inherit;color:inherit}
 .pill.p-region{background:var(--region-soft);color:var(--region)}
 .t-region{background:var(--region)}
 .ic-region{background:var(--region-soft);color:var(--region)}
+.note{display:flex;gap:6px;align-items:flex-start;font-size:13px;font-weight:700;color:var(--ai);line-height:1.5}
+.note svg,.aimark svg{width:14px;height:14px;flex:none;margin-top:3px}
+.aimark{color:var(--ai);display:inline-flex}
+.sec-h .aside{font-size:12px;font-weight:600;color:var(--muted)}
+.aitag{font-size:11px;font-weight:700;color:var(--ai);background:var(--ai-soft);border-radius:999px;padding:1px 8px;letter-spacing:0}
+.slide .pill{justify-self:start}
+.slide-note{font-size:13px;font-weight:700;color:var(--ai)}
+.slide.s-ai::before{background:var(--ai)}.slide.s-biz::before{background:var(--biz)}.slide.s-region::before{background:var(--region)}.slide.s-general::before,.slide.s-tech::before{background:var(--news)}.slide.s-sports::before{background:var(--warn)}
 .pill.p-tech{background:var(--tech-soft);color:var(--tech)}
 .side{display:grid;justify-items:end;gap:6px}
 .side img{width:84px;height:58px;object-fit:cover;border-radius:10px;background:var(--surface-2)}
@@ -296,6 +304,7 @@ function itemRow(i, showCat) {
     <a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">
       <span class="ttl">${esc(i.title)}</span>
       ${i.summary ? `<span class="sum">${esc(i.summary)}</span>` : ""}
+      ${i.note ? `<span class="note">${AI_MARK}<span>${esc(i.note)}</span></span>` : ""}
       <span class="meta">${pill}<span>${esc(i.source)}</span>${i.date ? `<time datetime="${esc(i.date)}">${rel(i.date)}</time>` : ""}</span>
     </a>
     <div class="side">
@@ -314,13 +323,28 @@ function greeting() {
   return `<div class="card greet"><span class="greet-ic">${ic}</span><div><strong>${hi}</strong><span class="muted">${sub}</span></div></div>`;
 }
 
+const AI_MARK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/></svg>';
+// AIのピックアップ（定期更新のときにClaudeが選んだもの）を、いまのデータの記事と結びつける
+function resolvePick(p) {
+  if (!p || !/^https:\/\//i.test(p.link || "")) return null;
+  const c = cat(p.cat);
+  const found = c && c.items.find((i) => i.link === p.link);
+  const base = found || { title: tidy({ title: p.title || "", source: "Google", summary: "" }).title, link: p.link, source: "", date: null };
+  return { ...base, cat: p.cat, catName: c ? c.name : "", note: String(p.note || "").slice(0, 80), summary: "" };
+}
+const picksFor = (key) => ((S.picks && S.picks.tabs && S.picks.tabs[key]) || []).map(resolvePick).filter(Boolean);
+const topPicks = () => ((S.picks && S.picks.top) || []).map(resolvePick).filter(Boolean);
+
 function pickup() {
-  const c = cat("carp"); if (!c || !c.items.length) return "";
-  const top = c.items.slice(0, 5);
+  let top = topPicks(), ai = true;
+  if (!top.length) { ai = false; const c = cat("carp"); if (!c || !c.items.length) return ""; top = withCat(c).slice(0, 5); }
+  const when = ai && S.picks.updatedAt ? new Date(S.picks.updatedAt) : null;
   return `<section class="sec">
-    <div class="sec-h"><h2><span class="tag t-carp"></span>カープ ピックアップ</h2><button class="linkbtn" data-tab="carp">すべて見る ›</button></div>
-    <div class="carousel" id="carousel">${top.map((i) => `<a class="slide" href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">
+    <div class="sec-h"><h2>${ai ? `<span class="aimark">${AI_MARK}</span>AIのピックアップ` : '<span class="tag t-carp"></span>カープ ピックアップ'}</h2>${when ? `<span class="aside num">${when.getHours()}:${String(when.getMinutes()).padStart(2, "0")} 選定</span>` : '<button class="linkbtn" data-tab="carp">すべて見る ›</button>'}</div>
+    <div class="carousel" id="carousel">${top.map((i) => `<a class="slide s-${kindOf(i.cat)}" href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">
+      ${ai ? `<span class="pill p-${kindOf(i.cat)}">${esc(i.catName)}</span>` : ""}
       <strong>${esc(i.title)}</strong>
+      ${i.note ? `<span class="slide-note">${esc(i.note)}</span>` : ""}
       <span class="meta"><span>${esc(i.source)}</span>${i.date ? `<time>${rel(i.date)}</time>` : ""}</span></a>`).join("")}</div>
     <div class="cdots" id="cdots">${top.map((_, n) => `<i class="${n ? "" : "on"}"></i>`).join("")}</div>
   </section>`;
@@ -331,7 +355,8 @@ function viewHome() {
     const hits = everything().filter(match);
     return `<p class="muted">「${esc(S.q)}」の記事 <b class="num">${hits.length}</b> 件</p>${list(hits.slice(0, S.limit), true) || '<div class="card empty">見つかりませんでした</div>'}${moreBtn(hits.length)}`;
   }
-  const pick = new Set((cat("carp")?.items || []).slice(0, 5).map((i) => i.link));
+  const tp = topPicks();
+  const pick = new Set((tp.length ? tp : (cat("carp")?.items || []).slice(0, 5)).map((i) => i.link));
   const tops = [];
   for (const c of S.data.categories) {
     const id = c.group ? "g-" + c.group : c.id;
@@ -340,10 +365,12 @@ function viewHome() {
   }
   const secs = tops.map((t) => {
     const seen = new Set();
-    const items = t.cats.flatMap(withCat).filter((i) => !pick.has(i.link) && !seen.has(i.link) && seen.add(i.link)).sort(byDate).slice(0, 4);
+    const chosen = picksFor(t.id).filter((i) => !pick.has(i.link) && !seen.has(i.link) && seen.add(i.link));
+    const fill = chosen.length ? [] : t.cats.flatMap(withCat).filter((i) => !pick.has(i.link) && !seen.has(i.link) && seen.add(i.link)).sort(byDate).slice(0, 4);
+    const items = [...chosen, ...fill];
     if (!items.length) return "";
     const grouped = t.cats.length > 1;
-    return `<section class="sec"><div class="sec-h"><h2><span class="tag t-${kindOf(t.id.replace(/^g-/, ""))}"></span>${esc(t.name)}</h2><button class="linkbtn" data-tab="${esc(t.id)}">もっと見る ›</button></div>${list(items, grouped)}</section>`;
+    return `<section class="sec"><div class="sec-h"><h2><span class="tag t-${kindOf(t.id.replace(/^g-/, ""))}"></span>${esc(t.name)}${chosen.length ? '<span class="aitag">AIが選んだ記事</span>' : ""}</h2><button class="linkbtn" data-tab="${esc(t.id)}">もっと見る ›</button></div>${list(items, grouped)}</section>`;
   }).join("");
   return greeting() + pickup() + secs;
 }
@@ -472,6 +499,7 @@ function persistSaved() {
     (snap) => {
       const docs = {};
       for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
+      S.picks = docs.picks || null;
       const meta = docs.meta;
       if (meta && Array.isArray(meta.order)) {
         const categories = meta.order.flatMap((k) => (docs[k] && docs[k].categories) || []);
