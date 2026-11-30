@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -26,6 +26,15 @@ jobs:
           node-version: 22
       - name: ニュースを取得
         run: node scripts/fetch-news.mjs
+      - name: ニュースのデータを news-data ブランチに保存（Claude上のアプリが読み込みます）
+        run: |
+          mkdir -p /tmp/out && cp site/data/news.json /tmp/out/
+          cd /tmp/out
+          git init -q -b news-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898208+github-actions[bot]@users.noreply.github.com"
+          git add news.json && git commit -qm "news $(date -u +%FT%TZ)"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" news-data
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
