@@ -1,0 +1,99 @@
+// feeds.json に書かれたRSS/Atomを取得し、site/data/news.json にまとめて保存します。
+// 外部ライブラリなし（Node.js 20以上）で動きます。
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+
+const config = JSON.parse(await readFile(new URL("../feeds.json", import.meta.url), "utf8"));
+const MAX = config.maxItemsPerFeed ?? 20;
+
+const decode = (s = "") =>
+  s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+
+const stripTags = (s = "") => decode(decode(s).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+
+const tag = (xml, name) => {
+  const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, "i"));
+  return m ? m[1] : "";
+};
+
+const imageOf = (block) => {
+  const m =
+    block.match(/<media:(?:content|thumbnail)[^>]*url="([^"]+)"/i) ||
+    block.match(/<enclosure[^>]*type="image[^"]*"[^>]*url="([^"]+)"/i) ||
+    block.match(/<enclosure[^>]*url="([^"]+)"[^>]*type="image/i) ||
+    decode(block).match(/<img[^>]*src="([^"]+)"/i);
+  return m ? decode(m[1]) : null;
+};
+
+export function parseFeed(xml) {
+  const items = [];
+  const rss = xml.match(/<item[\s>][\s\S]*?<\/item>/gi);
+  if (rss) {
+    for (const b of rss) {
+      items.push({
+        title: stripTags(tag(b, "title")),
+        link: stripTags(tag(b, "link")) || stripTags(tag(b, "guid")),
+        date: stripTags(tag(b, "pubDate")) || stripTags(tag(b, "dc:date")),
+        summary: stripTags(tag(b, "description")).slice(0, 200),
+        image: imageOf(b),
+      });
+    }
+    return items;
+  }
+  for (const b of xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || []) {
+    const link =
+      (b.match(/<link[^>]*rel="alternate"[^>]*href="([^"]+)"/i) || b.match(/<link[^>]*href="([^"]+)"/i) || [])[1];
+    items.push({
+      title: stripTags(tag(b, "title")),
+      link: link ? decode(link) : "",
+      date: stripTags(tag(b, "published")) || stripTags(tag(b, "updated")),
+      summary: stripTags(tag(b, "summary") || tag(b, "content")).slice(0, 200),
+      image: imageOf(b),
+    });
+  }
+  return items;
+}
+
+async function fetchFeed(feed) {
+  const res = await fetch(feed.url, {
+    headers: { "User-Agent": "my-news-app (+https://github.com/)" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const xml = await res.text();
+  return parseFeed(xml)
+    .filter((i) => i.title && i.link)
+    // "include" を書いたフィードは、そのキーワードを含む記事だけ残す
+    .filter((i) => !feed.include?.length || feed.include.some((k) => (i.title + i.summary).includes(k)))
+    .slice(0, MAX)
+    .map((i) => {
+      const t = Date.parse(i.date);
+      return { ...i, date: Number.isNaN(t) ? null : new Date(t).toISOString(), source: feed.name };
+    });
+}
+
+const out = { title: config.title, updatedAt: new Date().toISOString(), categories: [], errors: [] };
+for (const cat of config.categories) {
+  const results = await Promise.allSettled(cat.feeds.map(fetchFeed));
+  const items = [];
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") items.push(...r.value);
+    else {
+      out.errors.push({ feed: cat.feeds[i].name, error: String(r.reason?.message || r.reason) });
+      console.warn(`✗ ${cat.feeds[i].name}: ${r.reason?.message || r.reason}`);
+    }
+  });
+  const seen = new Set();
+  const unique = items.filter((i) => !seen.has(i.link) && seen.add(i.link));
+  unique.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  out.categories.push({ id: cat.id, name: cat.name, items: unique });
+  console.log(`✓ ${cat.name}: ${unique.length}件`);
+}
+
+await mkdir(new URL("../site/data/", import.meta.url), { recursive: true });
+await writeFile(new URL("../site/data/news.json", import.meta.url), JSON.stringify(out, null, 2));

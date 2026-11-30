@@ -1,0 +1,56 @@
+{
+  "title": "マイニュース",
+  "maxItemsPerFeed": 30,
+  "categories": [
+    {
+      "id": "carp",
+      "name": "カープ",
+      "feeds": [
+        {
+          "name": "Googleニュース「広島カープ」",
+          "url": "https://news.google.com/rss/search?q=%E5%BA%83%E5%B3%B6%E3%82%AB%E3%83%BC%E3%83%97&hl=ja&gl=JP&ceid=JP:ja"
+        },
+        {
+          "name": "Yahoo!ニュース スポーツ",
+          "url": "https://news.yahoo.co.jp/rss/topics/sports.xml",
+          "include": [
+            "カープ",
+            "広島"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "general",
+      "name": "総合",
+      "feeds": [
+        {
+          "name": "NHK 主要ニュース",
+          "url": "https://www3.nhk.or.jp/rss/news/cat0.xml"
+        },
+        {
+          "name": "Yahoo!ニュース 主要",
+          "url": "https://news.yahoo.co.jp/rss/topics/top-picks.xml"
+        }
+      ]
+    },
+    {
+      "id": "tech",
+      "name": "テクノロジー",
+      "feeds": [
+        {
+          "name": "ITmedia",
+          "url": "https://rss.itmedia.co.jp/rss/2.0/itmedia_all.xml"
+        },
+        {
+          "name": "GIGAZINE",
+          "url": "https://gigazine.net/news/rss_2.0/"
+        },
+        {
+          "name": "Publickey",
+          "url": "https://www.publickey1.jp/atom.xml"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>マイニュース</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="bar">
+      <h1 id="app-title">マイニュース</h1>
+      <span id="updated" class="muted"></span>
+    </div>
+    <div class="controls">
+      <input id="search" type="search" placeholder="キーワードで絞り込み" autocomplete="off">
+      <select id="source"><option value="">すべての配信元</option></select>
+    </div>
+    <nav id="tabs" class="tabs" aria-label="カテゴリ"></nav>
+  </header>
+  <main>
+    <p id="status" class="muted">読み込み中…</p>
+    <ul id="list" class="list"></ul>
+  </main>
+  <footer class="muted">ニュースは各配信元のRSSから自動取得しています。</footer>
+  <script src="app.js"></script>
+</body>
+</html>
