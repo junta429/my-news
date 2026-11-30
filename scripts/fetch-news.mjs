@@ -100,6 +100,23 @@ for (const cat of config.categories) {
   console.log(`✓ ${cat.name}: ${unique.length}件`);
 }
 
+// より細かいタブに入る記事は、広いタブから外す（例：スーゼネから大成建設、野球からカープ）
+const keyOf = (t) => {
+  const k = t.lastIndexOf(" - ");
+  const title = k > 0 && t.length - k < 45 ? t.slice(0, k) : t;
+  return title.replace(/[（(][^（()）]*[)）]\s*$/, "").replace(/[\s「」『』"“”]/g, "").slice(0, 28);
+};
+const byId = new Map(out.categories.map((c) => [c.id, c]));
+for (const cat of config.categories) {
+  const c = byId.get(cat.id);
+  if (!c || (!cat.excludeCats && !cat.exclude)) continue;
+  const taken = new Set();
+  for (const id of cat.excludeCats || []) for (const i of byId.get(id)?.items || []) { taken.add(i.link); taken.add(keyOf(i.title)); }
+  const before = c.items.length;
+  c.items = c.items.filter((i) => !taken.has(i.link) && !taken.has(keyOf(i.title)) && !(cat.exclude || []).some((w) => i.title.includes(w)));
+  console.log(`  ${cat.name}: 細かいタブと重なる ${before - c.items.length} 件を除外`);
+}
+
 await mkdir(new URL("../site/data/", import.meta.url), { recursive: true });
 await writeFile(new URL("../site/data/news.json", import.meta.url), JSON.stringify(out, null, 2));
 
