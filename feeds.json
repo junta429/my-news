@@ -3,6 +3,38 @@
   "maxItemsPerFeed": 30,
   "categories": [
     {
+      "id": "sports",
+      "name": "全般",
+      "group": "sports",
+      "groupName": "スポーツ",
+      "feeds": [
+        {
+          "name": "NHK スポーツ",
+          "url": "https://www3.nhk.or.jp/rss/news/cat7.xml"
+        },
+        {
+          "name": "Yahoo!ニュース スポーツ",
+          "url": "https://news.yahoo.co.jp/rss/topics/sports.xml"
+        }
+      ]
+    },
+    {
+      "id": "baseball",
+      "name": "野球",
+      "group": "sports",
+      "groupName": "スポーツ",
+      "feeds": [
+        {
+          "name": "Googleニュース「プロ野球」",
+          "url": "https://news.google.com/rss/search?q=%E3%83%97%E3%83%AD%E9%87%8E%E7%90%83&hl=ja&gl=JP&ceid=JP:ja"
+        },
+        {
+          "name": "Googleニュース「MLB」",
+          "url": "https://news.google.com/rss/search?q=MLB%20%E6%97%A5%E6%9C%AC%E4%BA%BA&hl=ja&gl=JP&ceid=JP:ja"
+        }
+      ]
+    },
+    {
       "id": "carp",
       "name": "カープ",
       "feeds": [
@@ -18,7 +50,9 @@
             "広島"
           ]
         }
-      ]
+      ],
+      "group": "sports",
+      "groupName": "スポーツ"
     },
     {
       "id": "general",

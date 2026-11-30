@@ -91,7 +91,7 @@ for (const cat of config.categories) {
   const seen = new Set();
   const unique = items.filter((i) => !seen.has(i.link) && seen.add(i.link));
   unique.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  out.categories.push({ id: cat.id, name: cat.name, items: unique });
+  out.categories.push({ id: cat.id, name: cat.name, ...(cat.group ? { group: cat.group, groupName: cat.groupName } : {}), items: unique });
   console.log(`✓ ${cat.name}: ${unique.length}件`);
 }
 
