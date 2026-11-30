@@ -147,6 +147,22 @@
       "groupName": "ニュース"
     },
     {
+      "id": "local",
+      "name": "八潮周辺",
+      "group": "news",
+      "groupName": "ニュース",
+      "feeds": [
+        {
+          "name": "Googleニュース「八潮市」",
+          "url": "https://news.google.com/rss/search?q=%E5%85%AB%E6%BD%AE%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
+        },
+        {
+          "name": "Googleニュース「草加・三郷・越谷」",
+          "url": "https://news.google.com/rss/search?q=%E8%8D%89%E5%8A%A0%E5%B8%82%20OR%20%E4%B8%89%E9%83%B7%E5%B8%82%20OR%20%E8%B6%8A%E8%B0%B7%E5%B8%82&hl=ja&gl=JP&ceid=JP:ja"
+        }
+      ]
+    },
+    {
       "id": "tech",
       "name": "テック",
       "feeds": [
