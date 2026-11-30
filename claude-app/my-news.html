@@ -18,6 +18,7 @@
   --news:#3D6A99;--news-soft:#E3EAF3;
   --tech:#316745;--tech-soft:#E2ECDD;
   --warn:#9A5B12;--warn-soft:#F7E8CC;
+  --ai:#6A4C93;--ai-soft:#ECE4F3;--biz:#2F6B6B;--biz-soft:#DDEBEA;
   --star:#C99A2E;
   --shadow:0 1px 2px rgba(70,45,20,.05),0 6px 20px rgba(70,45,20,.07);
   --f-body:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
@@ -29,7 +30,7 @@
     --ground:#1E1915;--surface:#2A231D;--surface-2:#352C24;--line:#4A3F34;
     --ink:#EDE4D3;--muted:#B5A48E;--accent:#D9A47C;--accent-soft:#4A3627;--on-accent:#1E1915;
     --carp:#F08A7E;--carp-soft:#4A2622;--news:#93B5DC;--news-soft:#27303F;--tech:#8FCB9B;--tech-soft:#24362A;
-    --warn:#E8B86A;--warn-soft:#3E3020;--star:#DDB250;--shadow:0 1px 2px rgba(0,0,0,.3);
+    --warn:#E8B86A;--warn-soft:#3E3020;--ai:#C3A6E8;--ai-soft:#352A44;--biz:#8CCFCB;--biz-soft:#1F3534;--star:#DDB250;--shadow:0 1px 2px rgba(0,0,0,.3);
   }
 }
 :root[data-theme="dark"]{
@@ -37,7 +38,7 @@
   --ground:#1E1915;--surface:#2A231D;--surface-2:#352C24;--line:#4A3F34;
   --ink:#EDE4D3;--muted:#B5A48E;--accent:#D9A47C;--accent-soft:#4A3627;--on-accent:#1E1915;
   --carp:#F08A7E;--carp-soft:#4A2622;--news:#93B5DC;--news-soft:#27303F;--tech:#8FCB9B;--tech-soft:#24362A;
-  --warn:#E8B86A;--warn-soft:#3E3020;--star:#DDB250;--shadow:0 1px 2px rgba(0,0,0,.3);
+  --warn:#E8B86A;--warn-soft:#3E3020;--ai:#C3A6E8;--ai-soft:#352A44;--biz:#8CCFCB;--biz-soft:#1F3534;--star:#DDB250;--shadow:0 1px 2px rgba(0,0,0,.3);
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
@@ -139,6 +140,12 @@ button,input{font:inherit;color:inherit}
 .subseg{background:var(--surface);border:1px solid var(--line)}
 .subseg button{font-size:15px;padding:10px 14px}
 .subseg button[aria-selected="true"]{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.pill.p-ai{background:var(--ai-soft);color:var(--ai)}
+.t-ai{background:var(--ai)}
+.ic-ai{background:var(--ai-soft);color:var(--ai)}
+.pill.p-biz{background:var(--biz-soft);color:var(--biz)}
+.t-biz{background:var(--biz)}
+.ic-biz{background:var(--biz-soft);color:var(--biz)}
 .pill.p-tech{background:var(--tech-soft);color:var(--tech)}
 .side{display:grid;justify-items:end;gap:6px}
 .side img{width:84px;height:58px;object-fit:cover;border-radius:10px;background:var(--surface-2)}
@@ -218,12 +225,15 @@ const ICONS = {
   tech: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2.5v2.5M15 2.5v2.5M9 19v2.5M15 19v2.5M2.5 9h2.5M2.5 15h2.5M19 9h2.5M19 15h2.5"/>',
   sports: '<circle cx="12" cy="12" r="8.5"/><path d="M7.2 6.6c2.2 2.6 2.2 8.2 0 10.8M16.8 6.6c-2.2 2.6-2.2 8.2 0 10.8"/>',
   saved: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
+  ai: '<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  biz: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17"/>',
+  news: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M8 9h8M8 12.5h8M8 16h5"/>',
   other: '<circle cx="12" cy="12" r="8.5"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.other}</svg>`;
 const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>';
 const HERO = { sports: ["", "全般・野球・カープ"], carp: ["C", "広島東洋カープの最新情報"], general: ["新", "国内外の主要ニュース"], tech: ["IT", "テクノロジー・IT系ニュース"], saved: ["★", "あとで読む記事"] };
-const kindOf = (id) => (["carp", "general", "tech"].includes(id) ? id : ["sports", "baseball"].includes(id) ? "sports" : "other");
+const kindOf = (id) => (["carp", "general", "tech"].includes(id) ? id : ["sports", "baseball"].includes(id) ? "sports" : /^ai/.test(id) ? "ai" : /^biz/.test(id) ? "biz" : id === "news" ? "general" : "other");
 const GROUPS = { sports: "スポーツ", baseball: "スポーツ", carp: "スポーツ" };
 const groupOf = (id) => { const c = cat(id); return c && c.group ? "g-" + c.group : null; };
 const members = (tab) => (String(tab).startsWith("g-") ? S.data.categories.filter((c) => "g-" + c.group === tab) : []);
@@ -317,17 +327,26 @@ function viewHome() {
     const hits = everything().filter(match);
     return `<p class="muted">「${esc(S.q)}」の記事 <b class="num">${hits.length}</b> 件</p>${list(hits.slice(0, S.limit), true) || '<div class="card empty">見つかりませんでした</div>'}${moreBtn(hits.length)}`;
   }
-  const order = ["carp", ...S.data.categories.map((c) => c.id).filter((id) => id !== "carp")];
-  const secs = order.map(cat).filter(Boolean).map((c) => {
-    const items = withCat(c).slice(c.id === "carp" ? 5 : 0).slice(0, 4);
+  const pick = new Set((cat("carp")?.items || []).slice(0, 5).map((i) => i.link));
+  const tops = [];
+  for (const c of S.data.categories) {
+    const id = c.group ? "g-" + c.group : c.id;
+    if (!tops.some((t) => t.id === id)) tops.push({ id, name: c.group ? c.groupName || c.group : c.name, cats: [] });
+    tops.find((t) => t.id === id).cats.push(c);
+  }
+  const secs = tops.map((t) => {
+    const seen = new Set();
+    const items = t.cats.flatMap(withCat).filter((i) => !pick.has(i.link) && !seen.has(i.link) && seen.add(i.link)).sort(byDate).slice(0, 4);
     if (!items.length) return "";
-    return `<section class="sec"><div class="sec-h"><h2><span class="tag t-${kindOf(c.id)}"></span>${esc(c.group && c.id !== "carp" ? (c.groupName || "") + "・" + c.name : c.name)}</h2><button class="linkbtn" data-tab="${esc(c.id)}">もっと見る ›</button></div>${list(items, false)}</section>`;
+    const grouped = t.cats.length > 1;
+    return `<section class="sec"><div class="sec-h"><h2><span class="tag t-${kindOf(t.id.replace(/^g-/, ""))}"></span>${esc(t.name)}</h2><button class="linkbtn" data-tab="${esc(t.id)}">もっと見る ›</button></div>${list(items, grouped)}</section>`;
   }).join("");
   return greeting() + pickup() + secs;
 }
 
-function hero(id, name, n) {
-  const [ic, sub] = HERO[id] || [name.slice(0, 1), ""];
+function hero(id, name, n, subOverride) {
+  const [ic, sub0] = HERO[id] || [name.slice(0, 1), ""];
+  const sub = subOverride || sub0;
   return `<div class="hero"><span class="hero-ic ic-${id === "saved" ? "saved" : kindOf(id)}">${svg(ICONS[id] ? id : "other")}</span><div><strong>${esc(name)}</strong><span class="muted">${esc(sub)}${sub ? "・" : ""}<b class="num">${n}</b> 件</span></div></div>`;
 }
 const moreBtn = (total) => total > S.limit ? `<button class="btn more" data-more>もっと読み込む（あと <span class="num">${total - S.limit}</span> 件）</button>` : "";
@@ -338,7 +357,7 @@ function viewGroup(g) {
   const c = cat(S.sub);
   const total = ms.reduce((n, m) => n + m.items.length, 0);
   const subs = `<div class="seg subseg" role="tablist">${ms.map((m) => `<button role="tab" data-sub="${esc(m.id)}" aria-selected="${m.id === S.sub}">${esc(m.name)}<span class="c">${m.items.length}</span></button>`).join("")}</div>`;
-  return hero(g.slice(2), ms[0].groupName || g.slice(2), total) + subs + viewCategory(c, true);
+  return hero(g.slice(2), ms[0].groupName || g.slice(2), total, ms.map((m) => m.name).join("・")) + subs + viewCategory(c, true);
 }
 
 function viewCategory(c, inGroup) {

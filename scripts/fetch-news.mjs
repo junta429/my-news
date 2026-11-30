@@ -39,7 +39,7 @@ export function parseFeed(xml) {
         title: stripTags(tag(b, "title")),
         link: stripTags(tag(b, "link")) || stripTags(tag(b, "guid")),
         date: stripTags(tag(b, "pubDate")) || stripTags(tag(b, "dc:date")),
-        summary: stripTags(tag(b, "description")).slice(0, 200),
+        summary: stripTags(tag(b, "description")).slice(0, 120),
         image: imageOf(b),
       });
     }
@@ -52,7 +52,7 @@ export function parseFeed(xml) {
       title: stripTags(tag(b, "title")),
       link: link ? decode(link) : "",
       date: stripTags(tag(b, "published")) || stripTags(tag(b, "updated")),
-      summary: stripTags(tag(b, "summary") || tag(b, "content")).slice(0, 200),
+      summary: stripTags(tag(b, "summary") || tag(b, "content")).slice(0, 120),
       image: imageOf(b),
     });
   }
