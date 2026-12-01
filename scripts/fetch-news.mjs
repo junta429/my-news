@@ -135,3 +135,24 @@ for (const [key, categories] of groups) {
   if (body.length > 250000) console.warn(`! ${key} が大きすぎます (${body.length} bytes)`);
   await writeFile(new URL(`${key}.json`, dbDir), body);
 }
+
+// 天気（Open-Meteo、キー不要）：今日と明日の天気・最高/最低気温・降水確率、3時間ごとの雨
+try {
+  const places = config.weather || [];
+  const out2 = { updatedAt: new Date().toISOString(), places: [] };
+  for (const p of places) {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,weather_code,temperature_2m&current=temperature_2m,weather_code&timezone=Asia%2FTokyo&forecast_days=2`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(`weather HTTP ${r.status}`);
+    const w = await r.json();
+    const hours = w.hourly.time.map((t, k) => ({ t, code: w.hourly.weather_code[k], pop: w.hourly.precipitation_probability[k], temp: w.hourly.temperature_2m[k] })).filter((h, k) => k % 3 === 0);
+    out2.places.push({
+      id: p.id, name: p.name,
+      now: { temp: w.current.temperature_2m, code: w.current.weather_code },
+      days: w.daily.time.map((d, k) => ({ date: d, code: w.daily.weather_code[k], max: w.daily.temperature_2m_max[k], min: w.daily.temperature_2m_min[k], pop: w.daily.precipitation_probability_max[k] })),
+      hours,
+    });
+    console.log(`✓ 天気 ${p.name}`);
+  }
+  if (out2.places.length) await writeFile(new URL("weather.json", dbDir), JSON.stringify(out2));
+} catch (e) { console.warn(`✗ 天気: ${e.message}`); }
