@@ -627,6 +627,26 @@
         {
           "name": "Googleニュース「櫻坂46」",
           "url": "https://news.google.com/rss/search?q=%E6%AB%BB%E5%9D%8246&hl=ja&gl=JP&ceid=JP:ja"
+        },
+        {
+          "name": "櫻坂46 公式",
+          "type": "html",
+          "url": "https://sakurazaka46.com/s/s46/news/list?ima=0000",
+          "linkMatch": "/s/s46/news/detail/",
+          "stripWords": [
+            "メディア",
+            "イベント",
+            "グッズ",
+            "リリース",
+            "チケット",
+            "ファンクラブ",
+            "オーディション",
+            "その他",
+            "握手会",
+            "EVENT",
+            "MEDIA",
+            "OTHER"
+          ]
         }
       ]
     },
@@ -639,6 +659,12 @@
         {
           "name": "Googleニュース「IS:SUE」",
           "url": "https://news.google.com/rss/search?q=%22IS%3ASUE%22&hl=ja&gl=JP&ceid=JP:ja"
+        },
+        {
+          "name": "IS:SUE 公式",
+          "type": "html",
+          "url": "https://issue-official.jp/",
+          "linkMatch": "/news/"
         }
       ]
     },

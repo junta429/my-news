@@ -59,6 +59,30 @@ export function parseFeed(xml) {
   return items;
 }
 
+// RSSがない公式サイト向け：ニュース一覧ページのリンク（href が linkMatch に合うもの）から記事を作る
+const DATE_RE = /(\d{4})[.\/\-年]\s*(\d{1,2})[.\/\-月]\s*(\d{1,2})日?/;
+export function parseHtmlList(html, feed) {
+  const re = new RegExp(feed.linkMatch);
+  const items = [];
+  for (const m of html.matchAll(/<a\s[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = decode(m[1]);
+    if (!re.test(href)) continue;
+    let text = stripTags(m[2]);
+    const d = text.match(DATE_RE);
+    if (d) text = text.replace(d[0], " ");
+    for (const w of feed.stripWords || []) if (text.startsWith(w)) text = text.slice(w.length);
+    text = text.replace(/^[\s|｜・:：\-]+/, "").replace(/\s+/g, " ").trim();
+    if (text.length < 4) continue;
+    const date = d ? `${d[1]}-${d[2].padStart(2, "0")}-${d[3].padStart(2, "0")}T12:00:00+09:00` : "";
+    items.push({ title: text, link: new URL(href, feed.url).href, date, summary: "", image: null });
+  }
+  if (!items.length) {
+    const hrefs = [...html.matchAll(/href="([^"]+)"/gi)].map((x) => x[1]).filter((h) => !/\.(css|js|png|jpg|svg|ico)(\?|$)/.test(h)).slice(0, 60);
+    console.warn(`  ? ${feed.name}: 一致するリンクなし (${html.length} bytes). hrefs: ${hrefs.join(" ")}`);
+  }
+  return items;
+}
+
 async function fetchFeed(feed) {
   const res = await fetch(feed.url, {
     headers: { "User-Agent": "my-news-app (+https://github.com/)" },
@@ -66,7 +90,7 @@ async function fetchFeed(feed) {
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const xml = await res.text();
-  return parseFeed(xml)
+  return (feed.type === "html" ? parseHtmlList(xml, feed) : parseFeed(xml))
     .filter((i) => i.title && i.link)
     // "include" を書いたフィードは、そのキーワードを含む記事だけ残す
     .filter((i) => !feed.include?.length || feed.include.some((k) => (i.title + i.summary).includes(k)))
