@@ -60,7 +60,11 @@ button,input{font:inherit;color:inherit}
 .top-in{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
 .brand{font-size:19px;font-weight:700;letter-spacing:.02em;margin:0;white-space:nowrap;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .brand small{font-weight:400;font-size:12px;color:var(--muted);margin-left:8px;letter-spacing:.04em}
-.upd{font-family:var(--f-num);font-weight:600;font-size:13px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;white-space:nowrap}
+.upd{font-family:var(--f-num);font-weight:600;font-size:13px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.upd .ri{width:15px;height:15px;flex:none;color:var(--accent)}
+.upd.busy .ri{animation:spin 1.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.upd.busy .ri{animation:none}}
 .gear{border:1px solid var(--line);background:var(--surface);border-radius:999px;height:44px;min-width:44px;padding:0 14px;cursor:pointer;font-size:13px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none}
 .gear svg{width:18px;height:18px}
 .gear[aria-expanded="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -228,7 +232,7 @@ button,input{font:inherit;color:inherit}
 .ldots{display:flex;gap:6px}.ldots i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:block;opacity:.3}
 @media (prefers-reduced-motion:no-preference){.ldots i{animation:ld 1.2s infinite}.ldots i:nth-child(2){animation-delay:.2s}.ldots i:nth-child(3){animation-delay:.4s}@keyframes ld{50%{opacity:1}}}
 
-.toast{position:fixed;left:0;right:0;margin-inline:auto;width:max-content;max-width:calc(100vw - 32px);bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--ground);padding:9px 18px;border-radius:999px;font-size:14px;font-weight:700;z-index:50;box-shadow:var(--shadow)}
+.toast{position:fixed;left:0;right:0;margin-inline:auto;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.5;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--ground);padding:9px 18px;border-radius:999px;font-size:14px;font-weight:700;z-index:50;box-shadow:var(--shadow)}
 @media (max-width:640px){.toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
 @media (prefers-reduced-motion:no-preference){.toast{animation:pop .18s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0}}}
 
@@ -237,7 +241,7 @@ button,input{font:inherit;color:inherit}
   <header class="top">
     <div class="top-in">
       <h1 class="brand"><span id="app-title">マイニュース</span><small>カープ・ニュース・テック</small></h1>
-      <span class="upd" id="updated">—</span>
+      <button class="upd" id="updBtn" type="button" aria-label="ニュースを最新にする"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg><span id="updated">—</span></button>
       <button class="gear" id="searchBtn" aria-label="さがす" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="t">さがす</span>
       </button>
@@ -255,7 +259,7 @@ button,input{font:inherit;color:inherit}
 <script>
 {
 const $ = (s) => document.querySelector(s);
-const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen" };
+const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending" };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -305,10 +309,10 @@ const everything = () => {
 };
 const match = (i) => !S.q || (i.title + " " + (i.summary || "") + " " + i.source).toLowerCase().includes(S.q);
 
-function toast(msg) {
+function toast(msg, ms = 1800) {
   const t = $("#toast");
   t.textContent = msg; t.hidden = false;
-  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 1800);
+  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms);
 }
 
 function newCount(id) {
@@ -427,7 +431,7 @@ function weatherCard() {
       <div class="wx-r${r.wet ? " wet" : ""}">${esc(r.t)}</div></div>`;
   }).join("")}</div></section>`;
 }
-// 朝のまとめ（毎朝7時台の更新でAIが作るもの）
+// 朝のまとめ（毎朝6時の更新でAIが作るもの）
 function morningCard() {
   const m = S.morning; if (!m || m.date !== jstDate() || !Array.isArray(m.items) || !m.items.length) return "";
   return `<section class="sec"><div class="sec-h"><h2><span class="aimark">${AI_MARK}</span>けさのまとめ</h2><span class="aside">きょう読むべき${m.items.length}本</span></div>
@@ -579,12 +583,43 @@ function dedupe(a) { const seen = new Set(); return a.filter((i) => { const k = 
 function applyData(d) {
   S.data = { ...d, categories: (d.categories || []).map((c) => ({ ...c, group: c.group || (GROUPS[c.id] ? "sports" : undefined), groupName: c.groupName || GROUPS[c.id], items: dedupe((c.items || []).map(tidy)) })) };
   const t = new Date(d.updatedAt);
-  $("#updated").innerHTML = `<span class="num">${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}</span> 更新`;
+  S.updatedAt = d.updatedAt;
+  const pend = store.get(K.pending, null);
+  if (pend && (pend.from !== d.updatedAt || Date.now() - pend.at > 15 * 60e3)) { store.set(K.pending, null); if (pend.from !== d.updatedAt) toast("ニュースを最新にしました"); }
+  S.updLabel = `<span class="num">${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}</span> 更新`;
+  paintUpd();
   $("#updated").title = t.toLocaleString("ja-JP");
   for (const c of d.categories) if (!S.seen[c.id]) S.seen[c.id] = Date.now();
   store.set(K.seen, S.seen);
   render();
 }
+function paintUpd() {
+  const pend = store.get(K.pending, null);
+  const busy = !!(pend && Date.now() - pend.at < 15 * 60e3);
+  $("#updBtn").classList.toggle("busy", busy);
+  $("#updated").innerHTML = busy ? "更新中…" : (S.updLabel || "—");
+}
+const REFRESH_TASK = "trig_017go93PD5BjyyXN3BpCdF1c";
+$("#updBtn").addEventListener("click", async () => {
+  const pend = store.get(K.pending, null);
+  if (pend && Date.now() - pend.at < 15 * 60e3) { toast("いま更新しています。5〜10分ほどで新しいニュースに変わります", 5000); return; }
+  const mcp = await claude.use("mcp");
+  if (!mcp) { toast("この画面からは更新を始められません。claude.ai でこのページを開いてください", 5000); return; }
+  $("#updBtn").classList.add("busy"); $("#updated").textContent = "更新中…";
+  try {
+    await mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: REFRESH_TASK }, { cache: false });
+    store.set(K.pending, { at: Date.now(), from: S.updatedAt || null });
+    toast("更新を始めました。5〜10分ほどで新しいニュースに変わります", 5000);
+  } catch (e) {
+    const c = e && e.code;
+    toast(c === "server_not_connected" || c === "needs_reauth" ? "Claude Code の連携をつなぎ直してください（claude.ai の設定 → コネクタ）"
+      : c === "not_in_manifest" || c === "approval_required" || c === "consent_required" ? "更新には、このページに許可が必要です。もう一度押して「許可」を選んでください"
+      : c === "blocked_by_policy" ? "この環境では、ここから更新を始められません"
+      : "更新を始められませんでした。少し待ってからもう一度押してください", 6000);
+  }
+  paintUpd();
+});
+setInterval(paintUpd, 60e3);
 function showMsg(m) { $("#app").innerHTML = `<div class="view"><div class="card empty">${esc(m)}</div></div>`; }
 
 let saveTimer = null;
