@@ -267,6 +267,8 @@ button,input{font:inherit;color:inherit}
 </div>
 <div class="toast" id="toast" hidden></div>
 <script>
+window.addEventListener("error", (e) => { try { const el = document.getElementById("app"); if (el) el.insertAdjacentHTML("afterbegin", `<div class="card empty">表示中にエラーが起きました：${String(e.message).replace(/[<>&]/g, "")}</div>`); } catch {} });
+window.addEventListener("unhandledrejection", (e) => { try { const el = document.getElementById("app"); if (el) el.insertAdjacentHTML("afterbegin", `<div class="card empty">読み込み中にエラーが起きました：${String(e.reason && e.reason.message || e.reason).replace(/[<>&]/g, "")}</div>`); } catch {} });
 {
 const $ = (s) => document.querySelector(s);
 const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending", cache: "mynews:cache", prev: "mynews:prevLinks", added: "mynews:added" };
