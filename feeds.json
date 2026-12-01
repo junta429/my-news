@@ -215,8 +215,8 @@
           "url": "https://news.yahoo.co.jp/rss/topics/entertainment.xml"
         },
         {
-          "name": "Googleニュース「芸能」",
-          "url": "https://news.google.com/rss/search?q=%E8%8A%B8%E8%83%BD%20%E3%83%8B%E3%83%A5%E3%83%BC%E3%82%B9&hl=ja&gl=JP&ceid=JP:ja"
+          "name": "Googleニュース「俳優・タレント」",
+          "url": "https://news.google.com/rss/search?q=%E4%BF%B3%E5%84%AA%20OR%20%E5%A5%B3%E5%84%AA%20OR%20%E3%82%BF%E3%83%AC%E3%83%B3%E3%83%88%20%E8%8A%B8%E8%83%BD&hl=ja&gl=JP&ceid=JP:ja"
         }
       ],
       "excludeCats": [
