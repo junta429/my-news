@@ -86,7 +86,7 @@ button,input{font:inherit;color:inherit}
   .upd{padding:6px 12px;font-size:12px}
   .gear{padding:0;width:44px}
   .gear .t{display:none}
-  .tabs{order:3;position:relative;z-index:30;width:auto;max-width:none;margin:0 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:6px;justify-content:space-around;gap:2px}
+  .tabs{order:3;position:relative;z-index:30;width:auto;max-width:none;margin:0 14px calc(12px + env(safe-area-inset-bottom,0px) + var(--cut,0px));background:var(--surface);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:6px;justify-content:space-around;gap:2px}
   .tabs button{flex:1;min-height:54px;padding:6px 2px 4px;font-size:11px;line-height:1.2;text-align:center;border-radius:22px}
   .tabs button[aria-current="page"]{background:var(--accent-soft);color:var(--ink);font-weight:700}
   .tabs svg{display:block;width:22px;height:22px;margin:0 auto 2px}
@@ -243,7 +243,7 @@ button,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:no-preference){.ldots i{animation:ld 1.2s infinite}.ldots i:nth-child(2){animation-delay:.2s}.ldots i:nth-child(3){animation-delay:.4s}@keyframes ld{50%{opacity:1}}}
 
 .toast{position:fixed;left:0;right:0;margin-inline:auto;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.5;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--ground);padding:9px 18px;border-radius:999px;font-size:14px;font-weight:700;z-index:50;box-shadow:var(--shadow)}
-@media (max-width:640px){.toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:640px){.toast{bottom:calc(92px + env(safe-area-inset-bottom,0px) + var(--cut,0px))}}
 @media (prefers-reduced-motion:no-preference){.toast{animation:pop .18s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0}}}
 
 </style>
@@ -268,7 +268,16 @@ button,input{font:inherit;color:inherit}
 <div class="toast" id="toast" hidden></div>
 <script>
 // 画面の見えている高さに合わせる（iPhoneでツールバーが重なっても下のタブが隠れないように）
-(() => { const setH = () => { const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight; if (h) document.documentElement.style.setProperty("--app-h", Math.round(h) + "px"); };
+(() => { const setH = () => {
+    const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    if (h) document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
+    // スマホで、このページの枠が画面より縦長に置かれる（上にClaudeのバーがあるのに全画面の高さになる）ことがある。
+    // そのときは見えない分だけ下のタブを持ち上げる
+    const sh = (window.screen && window.screen.height) || 0;
+    const mobile = window.matchMedia && window.matchMedia("(max-width:640px)").matches;
+    const cut = mobile && sh && h > sh - 100 ? Math.min(220, Math.round(h - (sh - 120))) : 0;
+    document.documentElement.style.setProperty("--cut", cut + "px");
+  };
   setH(); window.addEventListener("resize", setH); if (window.visualViewport) window.visualViewport.addEventListener("resize", setH); window.addEventListener("orientationchange", () => setTimeout(setH, 300)); })();
 window.addEventListener("error", (e) => { try { const el = document.getElementById("app"); if (el) el.insertAdjacentHTML("afterbegin", `<div class="card empty">表示中にエラーが起きました：${String(e.message).replace(/[<>&]/g, "")}</div>`); } catch {} });
 window.addEventListener("unhandledrejection", (e) => { try { const el = document.getElementById("app"); if (el) el.insertAdjacentHTML("afterbegin", `<div class="card empty">読み込み中にエラーが起きました：${String(e.reason && e.reason.message || e.reason).replace(/[<>&]/g, "")}</div>`); } catch {} });
