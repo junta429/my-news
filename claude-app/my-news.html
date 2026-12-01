@@ -341,7 +341,7 @@ function renderTabs() {
   if (!tabs.some((t) => t.id === S.tab)) S.tab = "home";
   $("#tabs").classList.toggle("many", tabs.length > 7);
   $("#tabs").innerHTML = tabs.map((t) => {
-    const n = t.id !== S.tab && (cat(t.id) || members(t.id).length) ? newCount(t.id) : 0;
+    const n = t.id !== S.tab && (cat(t.id) || members(t.id).length) ? addedOf(t.id) : 0;
     return `<button data-tab="${esc(t.id)}" ${t.id === S.tab ? 'aria-current="page"' : ""}>${svg(ICONS[t.id.replace(/^g-/, "")] ? t.id.replace(/^g-/, "") : "other")}<span>${esc(t.name)}</span>${n ? `<span class="dot">${n > 99 ? "99+" : n}</span>` : ""}</button>`;
   }).join("");
 }
