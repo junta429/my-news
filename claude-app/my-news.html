@@ -599,7 +599,7 @@ function paintUpd() {
   $("#updBtn").classList.toggle("busy", busy);
   $("#updated").innerHTML = busy ? "更新中…" : (S.updLabel || "—");
 }
-const REFRESH_TASK = "trig_017go93PD5BjyyXN3BpCdF1c";
+const REFRESH_TASK = "trig_0133WxEgZNyYLJcD1kfAvoKb";
 $("#updBtn").addEventListener("click", async () => {
   const pend = store.get(K.pending, null);
   if (pend && Date.now() - pend.at < 15 * 60e3) { toast("いま更新しています。5〜10分ほどで新しいニュースに変わります", 5000); return; }
