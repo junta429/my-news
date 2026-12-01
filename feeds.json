@@ -659,12 +659,6 @@
         {
           "name": "Googleニュース「IS:SUE」",
           "url": "https://news.google.com/rss/search?q=%22IS%3ASUE%22&hl=ja&gl=JP&ceid=JP:ja"
-        },
-        {
-          "name": "IS:SUE 公式",
-          "type": "html",
-          "url": "https://is-sue.jp/news/list",
-          "linkMatch": "/news/detail/"
         }
       ]
     },
