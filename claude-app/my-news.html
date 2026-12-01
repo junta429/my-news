@@ -162,6 +162,14 @@ button,input{font:inherit;color:inherit}
 .ic-ent{background:var(--ent-soft);color:var(--ent)}
 .slide.s-ent::before{background:var(--ent)}
 @media (max-width:640px){.tabs.many button{font-size:10px;letter-spacing:-.02em}.tabs.many svg{width:20px;height:20px}}
+.rel{grid-column:1 / -1;margin-top:-2px}
+.rel summary{cursor:pointer;list-style:none;font-size:12px;font-weight:700;color:var(--accent);display:inline-flex;align-items:center;gap:4px;background:var(--accent-soft);border-radius:999px;padding:3px 12px}
+.rel summary::-webkit-details-marker{display:none}
+.rel summary::after{content:"▾";font-size:10px}
+.rel[open] summary::after{content:"▴"}
+.rel a{display:grid;gap:1px;padding:8px 0 8px 12px;margin-left:4px;border-left:2px solid var(--line);color:inherit;text-decoration:none;font-size:13px;font-weight:600;line-height:1.5}
+.rel a:hover span{color:var(--accent)}
+.rel a small{font-size:11px;color:var(--muted);font-weight:500}
 .pill.p-tech{background:var(--tech-soft);color:var(--tech)}
 .side{display:grid;justify-items:end;gap:6px}
 .side img{width:84px;height:58px;object-fit:cover;border-radius:10px;background:var(--surface-2)}
@@ -256,7 +264,7 @@ const GROUPS = { sports: "スポーツ", baseball: "スポーツ", carp: "スポ
 const groupOf = (id) => { const c = cat(id); return c && c.group ? "g-" + c.group : null; };
 const members = (tab) => (String(tab).startsWith("g-") ? S.data.categories.filter((c) => "g-" + c.group === tab) : []);
 
-const S = { data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
+const S = { open: new Set(), clusters: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "#");
 
 const rel = (iso) => {
@@ -317,7 +325,39 @@ function itemRow(i, showCat) {
     <div class="side">
       <button class="star" data-star="${esc(i.link)}" aria-pressed="${!!S.saved[i.link]}" aria-label="保存">${STAR}</button>
     </div>
+    ${i.related && i.related.length ? `<details class="rel"${S.open.has(i.link) ? " open" : ""} data-rel="${esc(i.link)}"><summary>同じ話題の記事 <b class="num">${i.related.length}</b> 件</summary>${i.related.map((r) => `<a href="${esc(safeUrl(r.link))}" target="_blank" rel="noopener"><span>${esc(r.title)}</span><small>${esc(r.source)}${r.date ? " ・ " + rel(r.date) : ""}</small></a>`).join("")}</details>` : ""}
   </div>`;
+}
+
+// 似ている記事をまとめる：AIが決めたまとまり（clusters）を優先し、残りは見出しの文字の重なりで判定
+const normT = (t) => t.replace(/[【\[][^】\]]*[】\]]/g, "").replace(/[（(][^（）()]*[)）]/g, "").replace(/[\s、。・！？!?「」『』“”"…：:／/｜|\-－〈〉<>＜＞,.，]/g, "");
+const bigrams = (s) => { const b = new Set(); for (let k = 0; k < s.length - 1; k++) b.add(s.slice(k, k + 2)); return b; };
+function cluster(items, catId) {
+  const ai = (S.clusters && S.clusters.cats && S.clusters.cats[catId]) || [];
+  const gid = new Map();
+  ai.forEach((links, n) => { if (Array.isArray(links)) links.forEach((l) => gid.set(l, n)); });
+  const B = items.map((i) => bigrams(normT(i.title)));
+  const df = new Map();
+  for (const b of B) for (const x of b) df.set(x, (df.get(x) || 0) + 1);
+  const lim = Math.max(3, items.length * 0.45);
+  const B2 = B.map((b) => new Set([...b].filter((x) => df.get(x) <= lim)));
+  const groups = [], byAi = new Map();
+  items.forEach((it, i) => {
+    if (gid.has(it.link)) {
+      const k = gid.get(it.link);
+      if (byAi.has(k)) { byAi.get(k).push(i); return; }
+    }
+    for (const g of groups) {
+      if (g.some((j) => {
+        let inter = 0; for (const x of B2[i]) if (B2[j].has(x)) inter++;
+        const mn = Math.min(B2[i].size, B2[j].size) || 1, un = B2[i].size + B2[j].size - inter || 1;
+        return inter >= 3 && inter / mn >= 0.42 && inter / un >= 0.23;
+      })) { g.push(i); if (gid.has(it.link) && !byAi.has(gid.get(it.link))) byAi.set(gid.get(it.link), g); return; }
+    }
+    const g = [i]; groups.push(g);
+    if (gid.has(it.link)) byAi.set(gid.get(it.link), g);
+  });
+  return groups.map((g) => ({ ...items[g[0]], related: g.slice(1).map((j) => items[j]) }));
 }
 const list = (items, showCat) => items.length ? `<div class="list">${items.map((i) => itemRow(i, showCat)).join("")}</div>` : "";
 
@@ -402,7 +442,7 @@ function viewCategory(c, inGroup) {
   const all = withCat(c);
   const sources = [...new Set(all.map((i) => i.feed || i.source))];
   if (S.src && !sources.includes(S.src)) S.src = "";
-  const items = all.filter((i) => (!S.src || (i.feed || i.source) === S.src) && match(i));
+  const items = cluster(all.filter((i) => (!S.src || (i.feed || i.source) === S.src) && match(i)), c.id);
   const seg = "";
   return (inGroup ? "" : hero(c.id, c.name, items.length)) + seg +
     (list(items.slice(0, S.limit), false) || `<div class="card empty">${S.q ? "見つかりませんでした" : "まだ記事がありません"}</div>`) + moreBtn(items.length);
@@ -460,6 +500,10 @@ document.addEventListener("click", (e) => {
   if (S.tab === "saved") render(); else t.setAttribute("aria-pressed", !!S.saved[link]);
 });
 
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (d.matches && d.matches("details.rel")) { if (d.open) S.open.add(d.dataset.rel); else S.open.delete(d.dataset.rel); }
+}, true);
 $("#searchBtn").addEventListener("click", () => {
   const bar = $("#searchbar"), open = bar.hidden;
   bar.hidden = !open; $("#searchBtn").setAttribute("aria-expanded", open);
@@ -504,6 +548,7 @@ function persistSaved() {
       const docs = {};
       for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
       S.picks = docs.picks || null;
+      S.clusters = docs.clusters || null;
       const meta = docs.meta;
       if (meta && Array.isArray(meta.order)) {
         const categories = meta.order.flatMap((k) => (docs[k] && docs[k].categories) || []);
