@@ -113,7 +113,7 @@ for (const cat of config.categories) {
   const taken = new Set();
   for (const id of cat.excludeCats || []) for (const i of byId.get(id)?.items || []) { taken.add(i.link); taken.add(keyOf(i.title)); }
   const before = c.items.length;
-  c.items = c.items.filter((i) => !taken.has(i.link) && !taken.has(keyOf(i.title)) && !(cat.exclude || []).some((w) => i.title.includes(w)));
+  c.items = c.items.filter((i) => !taken.has(i.link) && !taken.has(keyOf(i.title)) && !(cat.exclude || []).some((w) => i.title.includes(w)) && !(cat.excludeSource || []).some((w) => i.title.endsWith(` - ${w}`)));
   console.log(`  ${cat.name}: 細かいタブと重なる ${before - c.items.length} 件を除外`);
 }
 
