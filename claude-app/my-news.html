@@ -214,6 +214,7 @@ button,input{font:inherit;color:inherit}
 .hero-t{flex:1;min-width:0}
 .addb{display:block;color:var(--accent);font-weight:700}
 .addl{display:block}
+.tupd{display:block}
 .subseg .plus{margin-left:4px;font-size:12px;font-family:var(--f-num);font-weight:700;color:var(--accent)}
 .subseg button[aria-selected="true"] .plus{color:var(--on-accent)}
 .tabupd{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
@@ -491,13 +492,15 @@ function viewHome() {
   return greeting() + weatherCard() + morningCard() + pickup() + secs;
 }
 
+const fmtTime = (iso) => { const t = new Date(iso); return `${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}`; };
+const fetchedOf = (id) => { const ms = members(id).length ? members(id) : [cat(id)].filter(Boolean); return ms.map((c) => c.fetchedAt || S.updatedAt).filter(Boolean).sort().pop(); };
 function hero(id, name, n, subOverride, tabId) {
   const [ic, sub0] = HERO[id] || [name.slice(0, 1), ""];
   const sub = subOverride || sub0;
   const add = tabId ? addedOf(tabId) : 0;
   const busy = refreshBusy();
   const btn = tabId ? `<button class="tabupd${busy ? " busy" : ""}" data-refresh="${esc(tabId)}" aria-label="${esc(name)}タブを更新"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg><span>${busy ? "更新中…" : "このタブを更新"}</span></button>` : "";
-  return `<div class="hero"><span class="hero-ic ic-${id === "saved" ? "saved" : kindOf(id)}">${svg(ICONS[id] ? id : "other")}</span><div class="hero-t"><strong>${esc(name)}</strong><span class="muted">${esc(sub)}${add ? `<span class="addb">前回から +<b class="num">${add}</b></span>` : ""}</span></div>${btn}</div>`;
+  return `<div class="hero"><span class="hero-ic ic-${id === "saved" ? "saved" : kindOf(id)}">${svg(ICONS[id] ? id : "other")}</span><div class="hero-t"><strong>${esc(name)}</strong><span class="muted">${esc(sub)}${tabId && fetchedOf(tabId) ? `<span class="tupd">最終更新 <b class="num">${fmtTime(fetchedOf(tabId))}</b></span>` : ""}${add ? `<span class="addb">前回から +<b class="num">${add}</b></span>` : ""}</span></div>${btn}</div>`;
 }
 const moreBtn = (total) => total > S.limit ? `<button class="btn more" data-more>もっと読み込む（あと <span class="num">${total - S.limit}</span> 件）</button>` : "";
 
@@ -677,7 +680,7 @@ function showDocs(docs) {
   S.morning = docs.morning || null;
   const meta = docs.meta;
   if (meta && Array.isArray(meta.order)) {
-    const categories = meta.order.flatMap((k) => (docs[k] && docs[k].categories) || []);
+    const categories = meta.order.flatMap((k) => ((docs[k] && docs[k].categories) || []).map((c) => ({ ...c, fetchedAt: docs[k].updatedAt || meta.updatedAt })));
     if (categories.length) { applyData({ title: meta.title, updatedAt: meta.updatedAt, errors: meta.errors || [], categories }); return true; }
   }
   if (docs.latest) { applyData(docs.latest); return true; }
