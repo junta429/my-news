@@ -663,8 +663,8 @@
         {
           "name": "IS:SUE 公式",
           "type": "html",
-          "url": "https://issue-official.jp/",
-          "linkMatch": "/news/"
+          "url": "https://is-sue.jp/news/list",
+          "linkMatch": "/news/detail/"
         }
       ]
     },
