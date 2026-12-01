@@ -609,7 +609,8 @@ function applyData(d) {
   S.updatedAt = d.updatedAt;
   countAdded();
   const pend = store.get(K.pending, null);
-  if (pend && (pend.from !== d.updatedAt || Date.now() - pend.at > 15 * 60e3)) { store.set(K.pending, null); if (pend.from !== d.updatedAt) toast("ニュースを最新にしました"); }
+  const nowVal = pend && pend.tab ? fetchedOf(pend.tab) : d.updatedAt;
+  if (pend && (pend.from !== nowVal || Date.now() - pend.at > 15 * 60e3)) { store.set(K.pending, null); if (pend.from !== nowVal) toast(pend.tab ? "このタブを最新にしました" : "ニュースを最新にしました"); }
   S.updLabel = `<span class="num">${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}</span> 更新`;
   paintUpd();
   $("#updated").title = t.toLocaleString("ja-JP");
@@ -641,27 +642,29 @@ function paintUpd() {
   $("#updated").innerHTML = busy ? "更新中…" : (S.updLabel || "—");
 }
 const REFRESH_TASK = "trig_0133WxEgZNyYLJcD1kfAvoKb";
+const TAB_TASK = "trig_01Er6WYBxecnXr86yJbF9wFR";
 const refreshBusy = () => { const p = store.get(K.pending, null); return !!(p && Date.now() - p.at < 15 * 60e3); };
 async function startRefresh(tabId) {
   if (refreshBusy()) { toast("いま更新しています。5〜10分ほどで新しいニュースに変わります", 5000); return; }
   const mcp = await claude.use("mcp");
   if (!mcp) { toast("この画面からは更新を始められません。claude.ai でこのページを開いてください", 5000); return; }
   $("#updBtn").classList.add("busy"); $("#updated").textContent = "更新中…";
-  const input = { trigger_id: REFRESH_TASK };
+  const input = { trigger_id: tabId ? TAB_TASK : REFRESH_TASK };
   if (tabId) {
-    const name = (members(tabId)[0] || {}).groupName || tabId;
-    input.text = `今回は「${name}」タブ（${tabId}）だけの更新です。使用量を抑えるため、次のように手順を変えてください。手順5では picks の top と他のタブは /tmp/news-current/news/picks.json のものをそのまま残し、tabs["${tabId}"] の3件だけ選び直す（top と重ならないように）。手順6（けさのまとめ）は行わない。手順7は ${tabId}.json に入っている category だけ作り直し、他の category は /tmp/news-current/news/clusters.json のものをそのまま残す。手順8で書き込むのは ${tabId}.json、weather.json、picks.json、clusters.json、meta.json だけにする（ほかの g-*.json は書き込まない）。`;
+    // どのタブを更新するかは、データベースの news/request に書いて伝える
+    try { if (!S.db) throw new Error("no db"); await S.db.doc("news/request").set({ tab: tabId, at: new Date().toISOString() }); }
+    catch (e) { toast("更新を始められませんでした（データベースに書き込めません）", 6000); paintUpd(); return; }
   }
   try {
     await mcp.callTool("Claude Code Remote", "fire_trigger", input, { cache: false });
-    store.set(K.pending, { at: Date.now(), from: S.updatedAt || null, tab: tabId || null });
+    store.set(K.pending, { at: Date.now(), from: (tabId ? fetchedOf(tabId) : S.updatedAt) || null, tab: tabId || null });
     toast(tabId ? "このタブの更新を始めました。5分ほどで新しいニュースに変わります" : "更新を始めました。5〜10分ほどで新しいニュースに変わります", 5000);
   } catch (e) {
     const c = e && e.code;
     toast(c === "server_not_connected" || c === "needs_reauth" ? "Claude Code の連携をつなぎ直してください（claude.ai の設定 → コネクタ）"
       : c === "not_in_manifest" || c === "approval_required" || c === "consent_required" ? "更新には、このページに許可が必要です。もう一度押して「許可」を選んでください"
       : c === "blocked_by_policy" ? "この環境では、ここから更新を始められません"
-      : "更新を始められませんでした。少し待ってからもう一度押してください", 6000);
+      : `更新を始められませんでした。少し待ってからもう一度押してください（${c || "unknown"}）`, 6000);
   }
   paintUpd(); render();
 }
@@ -698,13 +701,19 @@ let liveData = false;
   const offline = () => { if (hasCache && !liveData) toast("電波が弱いため、前回読み込んだニュースを表示しています", 4000); };
   const wait = setTimeout(offline, 10000);
   const db = await claude.use("db");
+  S.db = db;
   if (!db) { clearTimeout(wait); if (hasCache) offline(); else showMsg("ニュースのデータに接続できませんでした。claude.ai でこのページを開き直してください。"); return; }
   db.collection("news").onSnapshot(
     (snap) => {
       const docs = {};
       for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
       liveData = true; clearTimeout(wait);
-      if (showDocs(docs)) { store.set(K.cache, docs); return; }
+      if (showDocs(docs)) {
+        store.set(K.cache, docs);
+        const pend = store.get(K.pending, null);
+        if (pend && pend.tab && !docs.request && Date.now() - pend.at > 60e3) { store.set(K.pending, null); toast("このタブはすでに最新でした"); paintUpd(); render(); }
+        return;
+      }
       if (!hasCache) showMsg("ニュースを準備中です。しばらくしてから開き直してください。");
     },
     () => { clearTimeout(wait); if (hasCache) offline(); else showMsg("ニュースを読み込めませんでした。少し待ってから開き直してください。"); }
