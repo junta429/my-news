@@ -142,9 +142,15 @@ try {
   const out2 = { updatedAt: new Date().toISOString(), places: [] };
   for (const p of places) {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,weather_code,temperature_2m&current=temperature_2m,weather_code&timezone=Asia%2FTokyo&forecast_days=2`;
-    const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
-    if (!r.ok) throw new Error(`weather HTTP ${r.status}`);
-    const w = await r.json();
+    let w = null, last = null;
+    for (let k = 0; k < 4 && !w; k++) {
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        w = await r.json();
+      } catch (e) { last = e; await new Promise((ok) => setTimeout(ok, 3000 * (k + 1))); }
+    }
+    if (!w) { console.warn(`✗ 天気 ${p.name}: ${last && (last.cause?.code || last.message)}`); continue; }
     const hours = w.hourly.time.map((t, k) => ({ t, code: w.hourly.weather_code[k], pop: w.hourly.precipitation_probability[k], temp: w.hourly.temperature_2m[k] })).filter((h, k) => k % 3 === 0);
     out2.places.push({
       id: p.id, name: p.name,
