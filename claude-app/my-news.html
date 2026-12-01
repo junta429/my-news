@@ -170,6 +170,26 @@ button,input{font:inherit;color:inherit}
 .rel a{display:grid;gap:1px;padding:8px 0 8px 12px;margin-left:4px;border-left:2px solid var(--line);color:inherit;text-decoration:none;font-size:13px;font-weight:600;line-height:1.5}
 .rel a:hover span{color:var(--accent)}
 .rel a small{font-size:11px;color:var(--muted);font-weight:500}
+.lines{margin:2px 0 0;padding-left:1.1em;display:grid;gap:2px;font-size:13px;line-height:1.55;color:var(--ink)}
+.lines li::marker{color:var(--ai)}
+.slide .lines{font-weight:500}
+.sum3 summary{background:var(--ai-soft);color:var(--ai)}
+.sum3 .lines{padding:8px 4px 2px 1.4em}
+.wx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wx-c{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:grid;gap:2px}
+.wx-h{display:flex;justify-content:space-between;align-items:center}
+.wx-i{font-size:24px;line-height:1}
+.wx-t{display:flex;gap:6px;align-items:baseline}
+.wx-t .hi{font-size:22px;color:var(--carp)}.wx-t .lo{font-size:15px;color:var(--news)}
+.wx-s{font-size:11px;color:var(--muted)}
+.wx-r{font-size:11px;font-weight:700;color:var(--tech)}
+.wx-r.wet{color:var(--news)}
+.morning{padding:4px 16px}
+.mi{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px 0;border-bottom:1px dashed var(--line)}
+.mi:last-child{border-bottom:0}
+.mi-n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--ai-soft);color:var(--ai);font-size:13px}
+.mi-b{display:grid;gap:4px;min-width:0}
+.mi-b .ttl{color:inherit;text-decoration:none}
 .pill.p-tech{background:var(--tech-soft);color:var(--tech)}
 .side{display:grid;justify-items:end;gap:6px}
 .side img{width:84px;height:58px;object-fit:cover;border-radius:10px;background:var(--surface-2)}
@@ -264,7 +284,7 @@ const GROUPS = { sports: "スポーツ", baseball: "スポーツ", carp: "スポ
 const groupOf = (id) => { const c = cat(id); return c && c.group ? "g-" + c.group : null; };
 const members = (tab) => (String(tab).startsWith("g-") ? S.data.categories.filter((c) => "g-" + c.group === tab) : []);
 
-const S = { open: new Set(), clusters: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
+const S = { open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "#");
 
 const rel = (iso) => {
@@ -325,6 +345,7 @@ function itemRow(i, showCat) {
     <div class="side">
       <button class="star" data-star="${esc(i.link)}" aria-pressed="${!!S.saved[i.link]}" aria-label="保存">${STAR}</button>
     </div>
+    ${i.lines && i.lines.length ? `<details class="rel sum3"><summary>3行で読む</summary><ul class="lines">${i.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
     ${i.related && i.related.length ? `<details class="rel"${S.open.has(i.link) ? " open" : ""} data-rel="${esc(i.link)}"><summary>同じ話題の記事 <b class="num">${i.related.length}</b> 件</summary>${i.related.map((r) => `<a href="${esc(safeUrl(r.link))}" target="_blank" rel="noopener"><span>${esc(r.title)}</span><small>${esc(r.source)}${r.date ? " ・ " + rel(r.date) : ""}</small></a>`).join("")}</details>` : ""}
   </div>`;
 }
@@ -377,10 +398,44 @@ function resolvePick(p) {
   const c = cat(p.cat);
   const found = c && c.items.find((i) => i.link === p.link);
   const base = found || { title: tidy({ title: p.title || "", source: "Google", summary: "" }).title, link: p.link, source: "", date: null };
-  return { ...base, cat: p.cat, catName: c ? c.name : "", note: String(p.note || "").slice(0, 80), summary: "" };
+  const lines = Array.isArray(p.lines) ? p.lines.slice(0, 3).map((x) => String(x).slice(0, 90)) : null;
+  return { ...base, cat: p.cat, catName: c ? c.name : "", note: String(p.note || "").slice(0, 80), summary: "", lines };
 }
 const picksFor = (key) => ((S.picks && S.picks.tabs && S.picks.tabs[key]) || []).map(resolvePick).filter(Boolean);
 const topPicks = () => ((S.picks && S.picks.top) || []).map(resolvePick).filter(Boolean);
+
+// 天気（Open-Meteo の予報を GitHub 側で取得したもの）
+const WX = (c) => c === 0 ? ["☀️", "晴れ"] : c <= 2 ? ["🌤", "晴れ時々くもり"] : c === 3 ? ["☁️", "くもり"] : c <= 48 ? ["🌫", "霧"] : c <= 57 ? ["🌦", "霧雨"] : c <= 67 ? ["🌧", "雨"] : c <= 77 ? ["❄️", "雪"] : c <= 82 ? ["🌧", "にわか雨"] : c <= 86 ? ["🌨", "にわか雪"] : ["⛈", "雷雨"];
+const jstDate = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10);
+function rainNote(p) {
+  const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 13);
+  const next = (p.hours || []).filter((x) => x.t.slice(0, 13) >= now.slice(0, 11) + String(Math.floor(+now.slice(11, 13) / 3) * 3).padStart(2, "0")).slice(0, 6);
+  const wet = next.find((x) => x.pop >= 50);
+  if (!wet) return { t: "傘はいらなそう", wet: false };
+  const day = wet.t.slice(0, 10) === jstDate() ? "" : "明日";
+  return { t: `${day}${+wet.t.slice(11, 13)}時ごろ雨（${wet.pop}%）`, wet: true };
+}
+function weatherCard() {
+  const w = S.weather; if (!w || !Array.isArray(w.places) || !w.places.length) return "";
+  const today = jstDate();
+  return `<section class="sec"><div class="sec-h"><h2><span class="tag t-region"></span>きょうの天気</h2></div><div class="wx">${w.places.map((p) => {
+    const d = (p.days || []).find((x) => x.date === today) || (p.days || [])[0]; if (!d) return "";
+    const [ic, label] = WX(d.code); const r = rainNote(p);
+    return `<div class="wx-c"><div class="wx-h"><b>${esc(p.name)}</b><span class="wx-i" title="${label}">${ic}</span></div>
+      <div class="wx-t"><span class="num hi">${Math.round(d.max)}°</span><span class="num lo">${Math.round(d.min)}°</span></div>
+      <div class="wx-s">${label}・降水 <span class="num">${d.pop ?? 0}%</span></div>
+      <div class="wx-r${r.wet ? " wet" : ""}">${esc(r.t)}</div></div>`;
+  }).join("")}</div></section>`;
+}
+// 朝のまとめ（毎朝7時台の更新でAIが作るもの）
+function morningCard() {
+  const m = S.morning; if (!m || m.date !== jstDate() || !Array.isArray(m.items) || !m.items.length) return "";
+  return `<section class="sec"><div class="sec-h"><h2><span class="aimark">${AI_MARK}</span>けさのまとめ</h2><span class="aside">きょう読むべき${m.items.length}本</span></div>
+    <div class="list morning">${m.items.map((p, n) => { const i = resolvePick(p); if (!i) return ""; const lines = Array.isArray(p.lines) ? p.lines.slice(0, 3) : [];
+      return `<div class="mi"><span class="mi-n num">${n + 1}</span><div class="mi-b"><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener" class="ttl">${esc(i.title)}</a>
+      ${lines.length ? `<ul class="lines">${lines.map((l) => `<li>${esc(String(l).slice(0, 90))}</li>`).join("")}</ul>` : ""}
+      <span class="meta"><span class="pill p-${kindOf(i.cat)}">${esc(i.catName)}</span><span>${esc(i.source)}</span></span></div></div>`; }).join("")}</div></section>`;
+}
 
 function pickup() {
   let top = topPicks(), ai = true;
@@ -391,7 +446,7 @@ function pickup() {
     <div class="carousel" id="carousel">${top.map((i) => `<a class="slide s-${kindOf(i.cat)}" href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">
       ${ai ? `<span class="pill p-${kindOf(i.cat)}">${esc(i.catName)}</span>` : ""}
       <strong>${esc(i.title)}</strong>
-      ${i.note ? `<span class="slide-note">${esc(i.note)}</span>` : ""}
+      ${i.lines && i.lines.length ? `<ul class="lines">${i.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : i.note ? `<span class="slide-note">${esc(i.note)}</span>` : ""}
       <span class="meta"><span>${esc(i.source)}</span>${i.date ? `<time>${rel(i.date)}</time>` : ""}</span></a>`).join("")}</div>
     <div class="cdots" id="cdots">${top.map((_, n) => `<i class="${n ? "" : "on"}"></i>`).join("")}</div>
   </section>`;
@@ -419,7 +474,7 @@ function viewHome() {
     const grouped = t.cats.length > 1;
     return `<section class="sec"><div class="sec-h"><h2><span class="tag t-${kindOf(t.id.replace(/^g-/, ""))}"></span>${esc(t.name)}${chosen.length ? '<span class="aitag">AIが選んだ記事</span>' : ""}</h2><button class="linkbtn" data-tab="${esc(t.id)}">もっと見る ›</button></div>${list(items, grouped)}</section>`;
   }).join("");
-  return greeting() + pickup() + secs;
+  return greeting() + weatherCard() + morningCard() + pickup() + secs;
 }
 
 function hero(id, name, n, subOverride) {
@@ -549,6 +604,8 @@ function persistSaved() {
       for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
       S.picks = docs.picks || null;
       S.clusters = docs.clusters || null;
+      S.weather = docs.weather || null;
+      S.morning = docs.morning || null;
       const meta = docs.meta;
       if (meta && Array.isArray(meta.order)) {
         const categories = meta.order.flatMap((k) => (docs[k] && docs[k].categories) || []);
