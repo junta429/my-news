@@ -670,7 +670,7 @@
     },
     {
       "id": "general",
-      "name": "総合",
+      "name": "日本",
       "feeds": [
         {
           "name": "NHK 主要ニュース",
@@ -679,6 +679,10 @@
         {
           "name": "Yahoo!ニュース 主要",
           "url": "https://news.yahoo.co.jp/rss/topics/top-picks.xml"
+        },
+        {
+          "name": "Yahoo!ニュース 国内",
+          "url": "https://news.yahoo.co.jp/rss/topics/domestic.xml"
         }
       ],
       "group": "news",
@@ -691,32 +695,26 @@
         "ent-geino",
         "ent-drama",
         "ent-sakura",
-        "ent-issue"
+        "ent-issue",
+        "baseball-other",
+        "keiba",
+        "world"
       ]
     },
     {
-      "id": "tech",
-      "name": "テック",
-      "feeds": [
-        {
-          "name": "ITmedia",
-          "url": "https://rss.itmedia.co.jp/rss/2.0/itmedia_all.xml"
-        },
-        {
-          "name": "GIGAZINE",
-          "url": "https://gigazine.net/news/rss_2.0/"
-        },
-        {
-          "name": "Publickey",
-          "url": "https://www.publickey1.jp/atom.xml"
-        }
-      ],
+      "id": "world",
+      "name": "世界",
       "group": "news",
       "groupName": "ニュース",
-      "excludeCats": [
-        "ai-chatgpt",
-        "ai-claude",
-        "ai-copilot"
+      "feeds": [
+        {
+          "name": "NHK 国際",
+          "url": "https://www3.nhk.or.jp/rss/news/cat6.xml"
+        },
+        {
+          "name": "Yahoo!ニュース 国際",
+          "url": "https://news.yahoo.co.jp/rss/topics/world.xml"
+        }
       ]
     }
   ],
