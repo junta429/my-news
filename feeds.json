@@ -123,7 +123,8 @@
       ],
       "excludeCats": [
         "biz-taisei",
-        "biz-supergen"
+        "biz-supergen",
+        "biz-nuclear"
       ]
     },
     {
@@ -158,6 +159,18 @@
       ],
       "exclude": [
         "大成建設"
+      ]
+    },
+    {
+      "id": "biz-nuclear",
+      "name": "原子力",
+      "group": "biz",
+      "groupName": "ビジネス",
+      "feeds": [
+        {
+          "name": "Googleニュース「原子力」",
+          "url": "https://news.google.com/rss/search?q=%E5%8E%9F%E5%AD%90%E5%8A%9B%20OR%20%E5%8E%9F%E7%99%BA%20OR%20%E5%86%8D%E7%A8%BC%E5%83%8D%20OR%20%E6%A0%B8%E8%9E%8D%E5%90%88%20OR%20%E5%B0%8F%E5%9E%8B%E3%83%A2%E3%82%B8%E3%83%A5%E3%83%BC%E3%83%AB%E7%82%89%20OR%20%E5%8E%9F%E5%AD%90%E5%8A%9B%E8%A6%8F%E5%88%B6%E5%A7%94%E5%93%A1%E4%BC%9A&hl=ja&gl=JP&ceid=JP:ja"
+        }
       ]
     },
     {
