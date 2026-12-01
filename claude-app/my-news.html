@@ -259,7 +259,7 @@ button,input{font:inherit;color:inherit}
 <script>
 {
 const $ = (s) => document.querySelector(s);
-const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending" };
+const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending", cache: "mynews:cache" };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -630,26 +630,37 @@ function persistSaved() {
   saveTimer = setTimeout(() => { S.savedRef.set({ items }).catch(() => store.set(K.saved, S.saved)); }, 400);
 }
 
+// 電波が弱いとき用：最後に読み込んだニュースをこの端末に保存しておき、まずそれを表示する
+function showDocs(docs) {
+  S.picks = docs.picks || null;
+  S.clusters = docs.clusters || null;
+  S.weather = docs.weather || null;
+  S.morning = docs.morning || null;
+  const meta = docs.meta;
+  if (meta && Array.isArray(meta.order)) {
+    const categories = meta.order.flatMap((k) => (docs[k] && docs[k].categories) || []);
+    if (categories.length) { applyData({ title: meta.title, updatedAt: meta.updatedAt, errors: meta.errors || [], categories }); return true; }
+  }
+  if (docs.latest) { applyData(docs.latest); return true; }
+  return false;
+}
+let liveData = false;
 (async () => {
+  const cached = store.get(K.cache, null);
+  const hasCache = !!(cached && showDocs(cached));
+  const offline = () => { if (hasCache && !liveData) toast("電波が弱いため、前回読み込んだニュースを表示しています", 4000); };
+  const wait = setTimeout(offline, 10000);
   const db = await claude.use("db");
-  if (!db) { showMsg("ニュースのデータに接続できませんでした。claude.ai でこのページを開き直してください。"); return; }
+  if (!db) { clearTimeout(wait); if (hasCache) offline(); else showMsg("ニュースのデータに接続できませんでした。claude.ai でこのページを開き直してください。"); return; }
   db.collection("news").onSnapshot(
     (snap) => {
       const docs = {};
       for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
-      S.picks = docs.picks || null;
-      S.clusters = docs.clusters || null;
-      S.weather = docs.weather || null;
-      S.morning = docs.morning || null;
-      const meta = docs.meta;
-      if (meta && Array.isArray(meta.order)) {
-        const categories = meta.order.flatMap((k) => (docs[k] && docs[k].categories) || []);
-        if (categories.length) return applyData({ title: meta.title, updatedAt: meta.updatedAt, errors: meta.errors || [], categories });
-      }
-      if (docs.latest) return applyData(docs.latest);
-      showMsg("ニュースを準備中です。しばらくしてから開き直してください。");
+      liveData = true; clearTimeout(wait);
+      if (showDocs(docs)) { store.set(K.cache, docs); return; }
+      if (!hasCache) showMsg("ニュースを準備中です。しばらくしてから開き直してください。");
     },
-    () => showMsg("ニュースを読み込めませんでした。少し待ってから開き直してください。")
+    () => { clearTimeout(wait); if (hasCache) offline(); else showMsg("ニュースを読み込めませんでした。少し待ってから開き直してください。"); }
   );
   S.saved = store.get(K.saved, {});
   const user = await claude.use("user");
