@@ -245,6 +245,33 @@ button,input{font:inherit;color:inherit}
 .ldots{display:flex;gap:6px}.ldots i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:block;opacity:.3}
 @media (prefers-reduced-motion:no-preference){.ldots i{animation:ld 1.2s infinite}.ldots i:nth-child(2){animation-delay:.2s}.ldots i:nth-child(3){animation-delay:.4s}@keyframes ld{50%{opacity:1}}}
 
+/* 更新の進み具合 */
+.prog{max-width:980px;margin:0 auto;padding:0 16px 10px}
+.prog-in>*{min-width:0}
+.prog-in{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 14px;display:grid;gap:8px;box-shadow:var(--shadow)}
+.prog-h{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;cursor:pointer;text-align:left;width:100%}
+.prog-h .ri{width:16px;height:16px;flex:none;color:var(--accent)}
+.prog.run .prog-h .ri{animation:spin 1.4s linear infinite}
+@media (prefers-reduced-motion:reduce){.prog.run .prog-h .ri{animation:none}}
+.prog-t{flex:1 1 auto;min-width:0;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog-n{font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
+.prog-h::after{content:"▾";font-size:10px;color:var(--muted)}
+.prog.open .prog-h::after{content:"▴"}
+.prog-bar{height:4px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.prog-bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .4s ease}
+.prog.ok .prog-bar i{background:var(--tech)}.prog.ng .prog-bar i{background:var(--carp)}
+.prog-steps{list-style:none;margin:0;padding:0;display:none;gap:4px;font-size:13px}
+.prog.open .prog-steps{display:grid}
+.prog-steps li{display:grid;grid-template-columns:20px 1fr;gap:6px;align-items:start;color:var(--muted)}
+.prog-steps li b{font-weight:600}
+.prog-steps li small{grid-column:2;font-size:11px;margin-top:-2px}
+.prog-steps .s-done{color:var(--ink)}.prog-steps .s-done .mk{color:var(--tech)}
+.prog-steps .s-doing{color:var(--ink)}.prog-steps .s-doing b{font-weight:800}.prog-steps .s-doing .mk{color:var(--accent)}
+.prog-steps .s-error .mk,.prog-steps .s-error small{color:var(--carp)}
+.prog-f{display:none;font-size:11px;color:var(--muted)}
+.prog.open .prog-f{display:block}
+.prog-x{border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer;padding:2px 4px}
+
 .toast{position:fixed;left:0;right:0;margin-inline:auto;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.5;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--ground);padding:9px 18px;border-radius:999px;font-size:14px;font-weight:700;z-index:50;box-shadow:var(--shadow)}
 @media (max-width:640px){.toast{bottom:calc(92px + env(safe-area-inset-bottom,0px) + var(--cut,0px))}}
 @media (prefers-reduced-motion:no-preference){.toast{animation:pop .18s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0}}}
@@ -262,6 +289,7 @@ button,input{font:inherit;color:inherit}
     <div class="searchbar" id="searchbar" hidden>
       <input id="search" type="search" placeholder="キーワードでさがす（例：森下、ドラフト）" autocomplete="off" enterkeyhint="search">
     </div>
+    <div class="prog" id="prog" hidden></div>
   </header>
   <nav class="tabs" id="tabs" aria-label="画面"></nav>
   <div class="scroller" id="scroller"><main class="wrap" id="app">
@@ -315,7 +343,7 @@ const GROUPS = { sports: "スポーツ", baseball: "スポーツ", carp: "スポ
 const groupOf = (id) => { const c = cat(id); return c && c.group ? "g-" + c.group : null; };
 const members = (tab) => (String(tab).startsWith("g-") ? S.data.categories.filter((c) => "g-" + c.group === tab) : []);
 
-const S = { read: store.get(K.read, {}), snap: { id: null, set: new Set() }, open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
+const S = { status: null, progOpen: false, read: store.get(K.read, {}), snap: { id: null, set: new Set() }, open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "#");
 
 const rel = (iso) => {
@@ -709,15 +737,57 @@ $("#scroller").addEventListener("scroll", () => {
     document.querySelectorAll("#app .it[data-lk]").forEach((el) => { if (el.getBoundingClientRect().bottom < top) markRead(el.dataset.cat, el.dataset.lk.split(" ")); });
   }, 300);
 }, { passive: true });
+// 更新の進み具合：Claudeの更新タスクが news/status に段階ごとに書き込む
+const stLive = (st) => !!(st && (st.state === "queued" || st.state === "running") && Date.now() - Date.parse(st.at || st.startedAt || 0) < 15 * 60e3);
 function paintUpd() {
   const pend = store.get(K.pending, null);
-  const busy = !!(pend && Date.now() - pend.at < 15 * 60e3);
+  const busy = stLive(S.status) || !!(pend && Date.now() - pend.at < 15 * 60e3);
   $("#updBtn").classList.toggle("busy", busy);
-  $("#updated").innerHTML = busy ? "更新中…" : (S.updLabel || "—");
+  const st = S.status, steps = st && Array.isArray(st.steps) ? st.steps : [];
+  const k = steps.findIndex((x) => x.state === "doing");
+  $("#updated").innerHTML = busy ? (steps.length && k >= 0 ? `更新中 <span class="num">${k + 1}/${steps.length}</span>` : "更新中…") : (S.updLabel || "—");
+  paintProg();
 }
-const REFRESH_TASK = "trig_0133WxEgZNyYLJcD1kfAvoKb";
-const TAB_TASK = "trig_01Er6WYBxecnXr86yJbF9wFR";
-const refreshBusy = () => { const p = store.get(K.pending, null); return !!(p && Date.now() - p.at < 15 * 60e3); };
+const MK = { done: "✓", doing: "●", todo: "○", skip: "–", error: "✕" };
+function paintProg() {
+  const el = $("#prog"), st = S.status;
+  const recent = st && Date.now() - Date.parse(st.at || st.startedAt || 0) < (stLive(st) ? 15 * 60e3 : 3 * 60e3);
+  if (!recent || S.progHide === (st.startedAt || st.at)) { el.hidden = true; return; }
+  const steps = Array.isArray(st.steps) ? st.steps.slice(0, 8) : [];
+  const live = stLive(st), ok = st.state === "done" || st.state === "uptodate", ng = st.state === "error";
+  const done = steps.filter((x) => x.state === "done" || x.state === "skip").length;
+  const cur = steps.find((x) => x.state === "doing") || steps.find((x) => x.state === "error");
+  const pct = ok ? 100 : steps.length ? Math.max(6, Math.round((done + (cur && cur.state === "doing" ? 0.5 : 0)) / steps.length * 100)) : 6;
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(st.startedAt || st.at)) / 60e3));
+  const head = live ? (cur ? cur.label + "…" : "更新を始めています…") : ok ? (st.message || (st.state === "uptodate" ? "すでに最新でした" : "更新が終わりました")) : (st.message || "更新できませんでした");
+  const who = st.tab ? `「${esc(tabName(st.tab))}」タブ` : "全体";
+  el.className = `prog${live ? " run" : ""}${ok ? " ok" : ""}${ng ? " ng" : ""}${S.progOpen ? " open" : ""}`;
+  el.innerHTML = `<div class="prog-in" role="status" aria-live="polite">
+    <button class="prog-h" type="button" data-prog aria-expanded="${S.progOpen}"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${live ? '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>' : ok ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 7v6M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>'}</svg>
+      <span class="prog-t">${esc(head)}</span><span class="prog-n">${steps.length ? `<span class="num">${Math.min(done + (live ? 1 : 0), steps.length)}/${steps.length}</span> ・ ` : ""}${who}${live ? ` ・ <span class="num">${mins}</span>分` : ""}</span></button>
+    <div class="prog-bar"><i style="width:${pct}%"></i></div>
+    <ul class="prog-steps">${steps.map((x) => `<li class="s-${esc(x.state)}"><span class="mk">${MK[x.state] || "○"}</span><b>${esc(x.label)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ""}</li>`).join("")}</ul>
+    <div class="prog-f">${S.updatedAt ? `いま表示中のニュースは <b class="num">${fmtTime(S.updatedAt)}</b> に集めたものです` : ""}${live ? "" : ` <button class="prog-x" type="button" data-proghide>閉じる</button>`}</div>
+  </div>`;
+  el.hidden = false;
+}
+const tabName = (id) => { const ms = members(id); if (ms.length) return ms[0].groupName || id.slice(2); const c = S.data && cat(id); return c ? c.name : id; };
+function onStatus(st) {
+  const prev = S.status; S.status = st || null;
+  if (!st) return;
+  const key = st.startedAt || st.at;
+  const finished = !stLive(st) && (st.state === "done" || st.state === "uptodate" || st.state === "error");
+  if (finished && prev && stLive(prev) && (prev.startedAt || prev.at) === key) {
+    store.set(K.pending, null);
+    toast(st.message || (st.state === "error" ? "更新できませんでした" : st.state === "uptodate" ? "すでに最新でした" : "ニュースを最新にしました"), 5000);
+    S.progOpen = st.state === "error";
+  }
+  if (finished && Date.now() - Date.parse(st.at || 0) < 15 * 60e3) store.set(K.pending, null);
+}
+setInterval(() => { if (S.status) paintUpd(); }, 20e3);
+const REFRESH_TASK = "trig_01MV3YdwRDEXxVbtGYFPBBer";
+const TAB_TASK = "trig_01M11VcgysuLTFVJTkGYswv4";
+const refreshBusy = () => { const p = store.get(K.pending, null); return stLive(S.status) || !!(p && Date.now() - p.at < 15 * 60e3); };
 async function startRefresh(tabId) {
   if (refreshBusy()) { toast("いま更新しています。5〜10分ほどで新しいニュースに変わります", 5000); return; }
   const mcp = await claude.use("mcp");
@@ -729,6 +799,11 @@ async function startRefresh(tabId) {
     try { if (!S.db) throw new Error("no db"); await S.db.doc("news/request").set({ tab: tabId, at: new Date().toISOString() }); }
     catch (e) { toast("更新を始められませんでした（データベースに書き込めません）", 6000); paintUpd(); return; }
   }
+  const startedAt = new Date().toISOString();
+  const queued = { state: "queued", kind: tabId ? "tab" : "all", tab: tabId || null, startedAt, at: startedAt,
+    steps: [{ label: "Claudeが作業を始めるのを待っています", state: "doing" }] };
+  try { if (S.db) { await S.db.doc("news/status").set(queued); } } catch {}
+  S.status = queued; S.progHide = null; paintUpd();
   try {
     await mcp.callTool("Claude Code Remote", "fire_trigger", input, { cache: false });
     store.set(K.pending, { at: Date.now(), from: (tabId ? fetchedOf(tabId) : S.updatedAt) || null, tab: tabId || null });
@@ -739,10 +814,17 @@ async function startRefresh(tabId) {
       : c === "not_in_manifest" || c === "approval_required" || c === "consent_required" ? "更新には、このページに許可が必要です。もう一度押して「許可」を選んでください"
       : c === "blocked_by_policy" ? "この環境では、ここから更新を始められません"
       : `更新を始められませんでした。少し待ってからもう一度押してください（${c || "unknown"}）`, 6000);
+    const failed = { ...queued, state: "error", at: new Date().toISOString(), message: "更新を始められませんでした", steps: [{ label: "Claudeに更新を頼む", state: "error", note: c || "unknown" }] };
+    try { if (S.db) await S.db.doc("news/status").set(failed); } catch {}
+    S.status = failed;
   }
   paintUpd(); render();
 }
 $("#updBtn").addEventListener("click", () => startRefresh(null));
+$("#prog").addEventListener("click", (e) => {
+  if (e.target.closest("[data-proghide]")) { S.progHide = S.status && (S.status.startedAt || S.status.at); paintProg(); return; }
+  if (e.target.closest("[data-prog]")) { S.progOpen = !S.progOpen; paintProg(); }
+});
 setInterval(paintUpd, 60e3);
 function showMsg(m) { $("#app").innerHTML = `<div class="view"><div class="card empty">${esc(m)}</div></div>`; }
 
@@ -768,7 +850,7 @@ function showDocs(docs) {
   if (docs.latest) { applyData(docs.latest); return true; }
   return false;
 }
-let liveData = false;
+let liveData = false, lastSig = "";
 (async () => {
   const cached = store.get(K.cache, null);
   const hasCache = !!(cached && showDocs(cached));
@@ -782,6 +864,11 @@ let liveData = false;
       const docs = {};
       for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
       liveData = true; clearTimeout(wait);
+      onStatus(docs.status);
+      const { status: _s, request: _r, ...rest } = docs;
+      const sig = JSON.stringify(rest);
+      if (sig === lastSig) { paintUpd(); return; }
+      lastSig = sig;
       if (showDocs(docs)) {
         store.set(K.cache, docs);
         const pend = store.get(K.pending, null);

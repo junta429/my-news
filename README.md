@@ -7,7 +7,7 @@
 - キーワード検索・配信元での絞り込み
 - ★で記事を保存（このブラウザ内に保存されます）
 - ダークモード対応・スマホ対応
-- GitHub Actions が1時間ごとにニュースを取得し、GitHub Pages に公開
+- GitHub Actions（`fetch-news.yml`）がニュースを取得して news-data ブランチに保存。アプリの更新ボタンから呼ばれるほか、1時間ごとにも動く（GitHub の都合で間引かれることがある）
 
 ## ニュースの追加・変更
 
@@ -43,4 +43,5 @@ npx serve site                    # http://localhost:3000 で表示
 | `feeds.json` | 読みたいニュースの一覧 |
 | `scripts/fetch-news.mjs` | RSS/Atom を取得して `site/data/news.json` にまとめる |
 | `site/` | 画面（HTML/CSS/JavaScript） |
-| `.github/workflows/deploy.yml` | 1時間ごとの自動更新と GitHub Pages への公開 |
+| `.github/workflows/fetch-news.yml` | ニュースの取得（更新ボタン・1時間ごと） |
+| `.github/workflows/deploy.yml` | main を更新したときの GitHub Pages への公開 |
