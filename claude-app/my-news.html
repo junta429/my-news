@@ -215,8 +215,11 @@ button,input{font:inherit;color:inherit}
 .addb{display:block;color:var(--accent);font-weight:700}
 .addl{display:block}
 .tupd{display:block}
-.subseg .plus{margin-left:4px;font-size:12px;font-family:var(--f-num);font-weight:700;color:var(--accent)}
-.subseg button[aria-selected="true"] .plus{color:var(--on-accent)}
+.subseg .plus{margin-left:6px;display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--carp);color:#fff;font-size:11px;line-height:18px;text-align:center;font-family:var(--f-num);font-weight:700;vertical-align:1px}
+.it.unread .ttl::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--carp);margin-right:7px;vertical-align:2px}
+.unread-line{display:flex;align-items:center;gap:10px;padding:10px 0 8px;color:var(--carp);font-size:12px;font-weight:700;letter-spacing:.04em}
+.unread-line::before,.unread-line::after{content:"";flex:1;height:2px;border-radius:2px;background:var(--carp);opacity:.55}
+.unread-line+.it{padding-top:6px}
 .tabupd{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
 .tabupd .ri{width:14px;height:14px;color:var(--accent)}
 .tabupd.busy .ri{animation:spin 1.4s linear infinite}
@@ -242,6 +245,33 @@ button,input{font:inherit;color:inherit}
 .ldots{display:flex;gap:6px}.ldots i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:block;opacity:.3}
 @media (prefers-reduced-motion:no-preference){.ldots i{animation:ld 1.2s infinite}.ldots i:nth-child(2){animation-delay:.2s}.ldots i:nth-child(3){animation-delay:.4s}@keyframes ld{50%{opacity:1}}}
 
+/* 更新の進み具合 */
+.prog{max-width:980px;margin:0 auto;padding:0 16px 10px}
+.prog-in>*{min-width:0}
+.prog-in{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 14px;display:grid;gap:8px;box-shadow:var(--shadow)}
+.prog-h{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;cursor:pointer;text-align:left;width:100%}
+.prog-h .ri{width:16px;height:16px;flex:none;color:var(--accent)}
+.prog.run .prog-h .ri{animation:spin 1.4s linear infinite}
+@media (prefers-reduced-motion:reduce){.prog.run .prog-h .ri{animation:none}}
+.prog-t{flex:1 1 auto;min-width:0;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog-n{font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
+.prog-h::after{content:"▾";font-size:10px;color:var(--muted)}
+.prog.open .prog-h::after{content:"▴"}
+.prog-bar{height:4px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.prog-bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .4s ease}
+.prog.ok .prog-bar i{background:var(--tech)}.prog.ng .prog-bar i{background:var(--carp)}
+.prog-steps{list-style:none;margin:0;padding:0;display:none;gap:4px;font-size:13px}
+.prog.open .prog-steps{display:grid}
+.prog-steps li{display:grid;grid-template-columns:20px 1fr;gap:6px;align-items:start;color:var(--muted)}
+.prog-steps li b{font-weight:600}
+.prog-steps li small{grid-column:2;font-size:11px;margin-top:-2px}
+.prog-steps .s-done{color:var(--ink)}.prog-steps .s-done .mk{color:var(--tech)}
+.prog-steps .s-doing{color:var(--ink)}.prog-steps .s-doing b{font-weight:800}.prog-steps .s-doing .mk{color:var(--accent)}
+.prog-steps .s-error .mk,.prog-steps .s-error small{color:var(--carp)}
+.prog-f{display:none;font-size:11px;color:var(--muted)}
+.prog.open .prog-f{display:block}
+.prog-x{border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer;padding:2px 4px}
+
 .toast{position:fixed;left:0;right:0;margin-inline:auto;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.5;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--ground);padding:9px 18px;border-radius:999px;font-size:14px;font-weight:700;z-index:50;box-shadow:var(--shadow)}
 @media (max-width:640px){.toast{bottom:calc(92px + env(safe-area-inset-bottom,0px) + var(--cut,0px))}}
 @media (prefers-reduced-motion:no-preference){.toast{animation:pop .18s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0}}}
@@ -259,6 +289,7 @@ button,input{font:inherit;color:inherit}
     <div class="searchbar" id="searchbar" hidden>
       <input id="search" type="search" placeholder="キーワードでさがす（例：森下、ドラフト）" autocomplete="off" enterkeyhint="search">
     </div>
+    <div class="prog" id="prog" hidden></div>
   </header>
   <nav class="tabs" id="tabs" aria-label="画面"></nav>
   <div class="scroller" id="scroller"><main class="wrap" id="app">
@@ -283,7 +314,7 @@ window.addEventListener("error", (e) => { try { const el = document.getElementBy
 window.addEventListener("unhandledrejection", (e) => { try { const el = document.getElementById("app"); if (el) el.insertAdjacentHTML("afterbegin", `<div class="card empty">読み込み中にエラーが起きました：${String(e.reason && e.reason.message || e.reason).replace(/[<>&]/g, "")}</div>`); } catch {} });
 {
 const $ = (s) => document.querySelector(s);
-const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending", cache: "mynews:cache", prev: "mynews:prevLinks", added: "mynews:added" };
+const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending", cache: "mynews:cache", prev: "mynews:prevLinks", added: "mynews:added", read: "mynews:read" };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -312,7 +343,7 @@ const GROUPS = { sports: "スポーツ", baseball: "スポーツ", carp: "スポ
 const groupOf = (id) => { const c = cat(id); return c && c.group ? "g-" + c.group : null; };
 const members = (tab) => (String(tab).startsWith("g-") ? S.data.categories.filter((c) => "g-" + c.group === tab) : []);
 
-const S = { added: {}, open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
+const S = { status: null, progOpen: false, read: store.get(K.read, {}), snap: { id: null, set: new Set() }, open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "#");
 
 const rel = (iso) => {
@@ -356,14 +387,15 @@ function renderTabs() {
   if (!tabs.some((t) => t.id === S.tab)) S.tab = "home";
   $("#tabs").classList.toggle("many", tabs.length > 7);
   $("#tabs").innerHTML = tabs.map((t) => {
-    const n = t.id !== S.tab && (cat(t.id) || members(t.id).length) ? addedOf(t.id) : 0;
+    const n = t.id !== S.tab && (cat(t.id) || members(t.id).length) ? unreadOf(t.id) : 0;
     return `<button data-tab="${esc(t.id)}" ${t.id === S.tab ? 'aria-current="page"' : ""}>${svg(ICONS[t.id.replace(/^g-/, "")] ? t.id.replace(/^g-/, "") : "other")}<span>${esc(t.name)}</span>${n ? `<span class="dot">${n > 99 ? "99+" : n}</span>` : ""}</button>`;
   }).join("");
 }
 
 function itemRow(i, showCat) {
   const pill = showCat ? `<span class="pill p-${kindOf(i.cat)}">${esc(i.catName)}</span>` : "";
-  return `<div class="it">
+  const hs = [i, ...(i.related || [])].map((x) => lk(x.link)).join(" ");
+  return `<div class="it${i.unread ? " unread" : ""}"${i.cat ? ` data-cat="${esc(i.cat)}" data-lk="${hs}"` : ""}>
     <a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">
       <span class="ttl">${esc(i.title)}</span>
       ${i.summary ? `<span class="sum">${esc(i.summary)}</span>` : ""}
@@ -415,8 +447,8 @@ function greeting() {
   const carp = cat("carp");
   const today = carp ? carp.items.filter((i) => i.date && Date.now() - Date.parse(i.date) < 864e5).length : 0;
   const sub = carp ? (today ? `きょうのカープの記事は <b class="num">${today}</b> 件です` : "きょうのカープの記事はまだありません") : "最新のニュースをお届けします";
-  const add = addedTotal();
-  const addLine = add ? `<span class="muted addl">前回の更新から <b class="num">${add}</b> 件増えました</span>` : "";
+  const add = unreadTotal();
+  const addLine = add ? `<span class="muted addl">まだ見ていない記事が <b class="num">${add}</b> 件あります</span>` : "";
   return `<div class="card greet"><span class="greet-ic">${ic}</span><div><strong>${hi}</strong><span class="muted">${sub}</span>${addLine}</div></div>`;
 }
 
@@ -511,10 +543,10 @@ const fetchedOf = (id) => { const ms = members(id).length ? members(id) : [cat(i
 function hero(id, name, n, subOverride, tabId) {
   const [ic, sub0] = HERO[id] || [name.slice(0, 1), ""];
   const sub = subOverride || sub0;
-  const add = tabId ? addedOf(tabId) : 0;
+  const add = tabId ? unreadOf(tabId) - (members(tabId).length ? unreadCat(S.sub) : 0) : 0;
   const busy = refreshBusy();
   const btn = tabId ? `<button class="tabupd${busy ? " busy" : ""}" data-refresh="${esc(tabId)}" aria-label="${esc(name)}タブを更新"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg><span>${busy ? "更新中…" : "このタブを更新"}</span></button>` : "";
-  return `<div class="hero"><span class="hero-ic ic-${id === "saved" ? "saved" : kindOf(id)}">${svg(ICONS[id] ? id : "other")}</span><div class="hero-t"><strong>${esc(name)}</strong><span class="muted">${esc(sub)}${tabId && fetchedOf(tabId) ? `<span class="tupd">最終更新 <b class="num">${fmtTime(fetchedOf(tabId))}</b></span>` : ""}${add ? `<span class="addb">前回から +<b class="num">${add}</b></span>` : ""}</span></div>${btn}</div>`;
+  return `<div class="hero"><span class="hero-ic ic-${id === "saved" ? "saved" : kindOf(id)}">${svg(ICONS[id] ? id : "other")}</span><div class="hero-t"><strong>${esc(name)}</strong><span class="muted">${esc(sub)}${tabId && fetchedOf(tabId) ? `<span class="tupd">最終更新 <b class="num">${fmtTime(fetchedOf(tabId))}</b></span>` : ""}${add ? `<span class="addb">ほかに未読 <b class="num">${add}</b> 件</span>` : ""}</span></div>${btn}</div>`;
 }
 const moreBtn = (total) => total > S.limit ? `<button class="btn more" data-more>もっと読み込む（あと <span class="num">${total - S.limit}</span> 件）</button>` : "";
 
@@ -523,7 +555,7 @@ function viewGroup(g) {
   if (!ms.some((c) => c.id === S.sub)) S.sub = ms[0].id;
   const c = cat(S.sub);
   const total = ms.reduce((n, m) => n + m.items.length, 0);
-  const subs = `<div class="seg subseg" role="tablist">${ms.map((m) => `<button role="tab" data-sub="${esc(m.id)}" aria-selected="${m.id === S.sub}">${esc(m.name)}${S.added[m.id] ? `<span class="plus">+${S.added[m.id]}</span>` : ""}</button>`).join("")}</div>`;
+  const subs = `<div class="seg subseg" role="tablist">${ms.map((m) => `<button role="tab" data-sub="${esc(m.id)}" aria-selected="${m.id === S.sub}">${esc(m.name)}${unreadOf(m.id) ? `<span class="plus">${unreadOf(m.id) > 99 ? "99+" : unreadOf(m.id)}</span>` : ""}</button>`).join("")}</div>`;
   return hero(g.slice(2), ms[0].groupName || g.slice(2), total, ms.map((m) => m.name).join("・"), g) + subs + viewCategory(c, true);
 }
 
@@ -532,9 +564,13 @@ function viewCategory(c, inGroup) {
   const sources = [...new Set(all.map((i) => i.feed || i.source))];
   if (S.src && !sources.includes(S.src)) S.src = "";
   const items = cluster(all.filter((i) => (!S.src || (i.feed || i.source) === S.src) && match(i)), c.id);
-  const seg = "";
-  return (inGroup ? "" : hero(c.id, c.name, items.length)) + seg +
-    (list(items.slice(0, S.limit), false) || `<div class="card empty">${S.q ? "見つかりませんでした" : "まだ記事がありません"}</div>`) + moreBtn(items.length);
+  const snap = openCat(c);
+  const isUn = (i) => snap.has(lk(i.link)) || (i.related || []).some((r) => snap.has(lk(r.link)));
+  const shown = items.slice(0, S.limit).map((i) => ({ ...i, unread: isUn(i) }));
+  let last = -1; shown.forEach((i, k) => { if (i.unread) last = k; });
+  const rows = shown.map((i, k) => itemRow(i, false) + (k === last && k < shown.length - 1 ? '<div class="unread-line" role="separator"><span>ここまで未読</span></div>' : "")).join("");
+  const hero1 = inGroup ? "" : hero(c.id, c.name, items.length);
+  return hero1 + (rows ? `<div class="list">${rows}</div>` : `<div class="card empty">${S.q ? "見つかりませんでした" : "まだ記事がありません"}</div>`) + moreBtn(items.length);
 }
 
 function viewSaved() {
@@ -551,6 +587,7 @@ function render() {
   const errs = (S.data.errors || []).length ? `<div class="banner">一部の配信元から取得できませんでした：${S.data.errors.map((e) => esc(e.feed)).join("、")}</div>` : "";
   const body = S.tab === "home" ? viewHome() : S.tab === "saved" ? viewSaved() : isGroup ? viewGroup(S.tab) : c ? viewCategory(c) : "";
   $("#app").innerHTML = `<div class="view">${S.tab === "home" ? errs : ""}${body}</div><p class="foot">ニュースは各配信元のRSSから定期的に自動で集めています</p>`;
+  watchSeen();
   const car = $("#carousel");
   if (car) car.addEventListener("scroll", () => {
     const n = Math.round(car.scrollLeft / (car.firstElementChild.offsetWidth + 12));
@@ -616,7 +653,7 @@ function applyData(d) {
   S.data = { ...d, categories: (d.categories || []).map((c) => ({ ...c, group: c.group || (GROUPS[c.id] ? "sports" : undefined), groupName: c.groupName || GROUPS[c.id], items: dedupe((c.items || []).map(tidy)) })) };
   const t = new Date(d.updatedAt);
   S.updatedAt = d.updatedAt;
-  countAdded();
+  initRead();
   const pend = store.get(K.pending, null);
   const nowVal = pend && pend.tab ? fetchedOf(pend.tab) : d.updatedAt;
   if (pend && (pend.from !== nowVal || Date.now() - pend.at > 15 * 60e3)) { store.set(K.pending, null); if (pend.from !== nowVal) toast(pend.tab ? "このタブを最新にしました" : "ニュースを最新にしました"); }
@@ -627,32 +664,130 @@ function applyData(d) {
   store.set(K.seen, S.seen);
   render();
 }
-// 前回の更新から増えた記事数（カテゴリごと）。前回のデータの記事リンクと比べて数える
-function countAdded() {
+// 未読：この端末で見た記事を、カテゴリごとに記事リンクの短い指紋で覚えておく
+// 記事が画面に出たら（スクロールで見たら）既読。印と「ここまで未読」の線は、その画面を開いたときの状態のまま残す
+const lk = (u) => { let h = 2166136261; for (let k = 0; k < u.length; k++) { h ^= u.charCodeAt(k); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+function initRead() {
   const prev = store.get(K.prev, null);
-  const saved = store.get(K.added, null);
-  if (prev && prev.updatedAt === S.updatedAt) { S.added = (saved && saved.updatedAt === S.updatedAt && saved.counts) || {}; return; }
-  const counts = {}, links = {};
+  let changed = false;
   for (const c of S.data.categories) {
-    links[c.id] = c.items.map((i) => i.link);
+    if (Array.isArray(S.read[c.id])) continue;
     const old = prev && prev.links && prev.links[c.id];
-    counts[c.id] = old ? c.items.filter((i) => !old.includes(i.link)).length : 0;
+    S.read[c.id] = (old || c.items.map((i) => i.link)).map(lk);
+    changed = true;
   }
-  S.added = counts;
-  store.set(K.prev, { updatedAt: S.updatedAt, links });
-  store.set(K.added, { updatedAt: S.updatedAt, counts });
+  if (changed) saveRead();
 }
-const addedOf = (id) => members(id).length ? members(id).reduce((n, c) => n + (S.added[c.id] || 0), 0) : (S.added[id] || 0);
-const addedTotal = () => Object.values(S.added || {}).reduce((a, b) => a + b, 0);
+function saveRead() {
+  // いまのデータに残っている記事だけ覚えておく（たまり続けないように）
+  const out = {};
+  for (const c of S.data.categories) { const now = new Set(c.items.map((i) => lk(i.link))); out[c.id] = (S.read[c.id] || []).filter((h) => now.has(h)); }
+  S.read = out; store.set(K.read, out);
+}
+const readSet = (id) => new Set(S.read[id] || []);
+function unreadCat(id) { const c = cat(id); if (!c) return 0; const r = readSet(id); return c.items.filter((i) => !r.has(lk(i.link))).length; }
+const unreadOf = (id) => members(id).length ? members(id).reduce((n, c) => n + unreadCat(c.id), 0) : unreadCat(id);
+const unreadTotal = () => S.data.categories.reduce((n, c) => n + unreadCat(c.id), 0);
+function openCat(c) {
+  const r = readSet(c.id);
+  const fresh = c.items.map((i) => lk(i.link)).filter((h) => !r.has(h));
+  if (S.snap.id !== c.id) S.snap = { id: c.id, set: new Set() };
+  for (const h of fresh) S.snap.set.add(h);
+  return S.snap.set;
+}
+let readTimer = null;
+function markRead(id, hashes) {
+  if (!cat(id)) return;
+  const r = readSet(id); let n = 0;
+  for (const h of hashes) if (h && !r.has(h)) { r.add(h); n++; }
+  if (!n) return;
+  S.read[id] = [...r];
+  clearTimeout(readTimer); readTimer = setTimeout(() => { saveRead(); paintCounts(); }, 250);
+}
+// 数字だけ書きかえる（画面を描き直すとスクロール位置が動くため）
+function paintCounts() {
+  renderTabs();
+  document.querySelectorAll(".subseg [data-sub]").forEach((b) => {
+    const n = unreadOf(b.dataset.sub); let el = b.querySelector(".plus");
+    if (!n) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("span"); el.className = "plus"; b.appendChild(el); }
+    el.textContent = n > 99 ? "99+" : n;
+  });
+  const hb = document.querySelector(".addb");
+  if (hb) { const n = members(S.tab).length ? unreadOf(S.tab) - unreadCat(S.sub) : 0; if (n > 0) hb.querySelector("b").textContent = n; else hb.remove(); }
+  const gl = document.querySelector(".addl");
+  if (gl) { const n = unreadTotal(); if (n) gl.querySelector("b").textContent = n; else gl.remove(); }
+}
+let seenObs = null;
+function watchSeen() {
+  if (seenObs) seenObs.disconnect();
+  if (!("IntersectionObserver" in window)) return;
+  seenObs = new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) { const el = e.target; seenObs.unobserve(el); markRead(el.dataset.cat, el.dataset.lk.split(" ")); }
+  }, { root: $("#scroller"), threshold: 0.6 });
+  document.querySelectorAll("#app .it[data-lk]").forEach((el) => seenObs.observe(el));
+}
+// 一気にスクロールして通り過ぎた記事も既読にする
+let passTimer = null;
+$("#scroller").addEventListener("scroll", () => {
+  if (passTimer) return;
+  passTimer = setTimeout(() => {
+    passTimer = null;
+    const top = $("#scroller").getBoundingClientRect().top;
+    document.querySelectorAll("#app .it[data-lk]").forEach((el) => { if (el.getBoundingClientRect().bottom < top) markRead(el.dataset.cat, el.dataset.lk.split(" ")); });
+  }, 300);
+}, { passive: true });
+// 更新の進み具合：Claudeの更新タスクが news/status に段階ごとに書き込む
+const stLive = (st) => !!(st && (st.state === "queued" || st.state === "running") && Date.now() - Date.parse(st.at || st.startedAt || 0) < 15 * 60e3);
 function paintUpd() {
   const pend = store.get(K.pending, null);
-  const busy = !!(pend && Date.now() - pend.at < 15 * 60e3);
+  const busy = stLive(S.status) || !!(pend && Date.now() - pend.at < 15 * 60e3);
   $("#updBtn").classList.toggle("busy", busy);
-  $("#updated").innerHTML = busy ? "更新中…" : (S.updLabel || "—");
+  const st = S.status, steps = st && Array.isArray(st.steps) ? st.steps : [];
+  const k = steps.findIndex((x) => x.state === "doing");
+  $("#updated").innerHTML = busy ? (steps.length && k >= 0 ? `更新中 <span class="num">${k + 1}/${steps.length}</span>` : "更新中…") : (S.updLabel || "—");
+  paintProg();
 }
-const REFRESH_TASK = "trig_0133WxEgZNyYLJcD1kfAvoKb";
-const TAB_TASK = "trig_01Er6WYBxecnXr86yJbF9wFR";
-const refreshBusy = () => { const p = store.get(K.pending, null); return !!(p && Date.now() - p.at < 15 * 60e3); };
+const MK = { done: "✓", doing: "●", todo: "○", skip: "–", error: "✕" };
+function paintProg() {
+  const el = $("#prog"), st = S.status;
+  const recent = st && Date.now() - Date.parse(st.at || st.startedAt || 0) < (stLive(st) ? 15 * 60e3 : 3 * 60e3);
+  if (!recent || S.progHide === (st.startedAt || st.at)) { el.hidden = true; return; }
+  const steps = Array.isArray(st.steps) ? st.steps.slice(0, 8) : [];
+  const live = stLive(st), ok = st.state === "done" || st.state === "uptodate", ng = st.state === "error";
+  const done = steps.filter((x) => x.state === "done" || x.state === "skip").length;
+  const cur = steps.find((x) => x.state === "doing") || steps.find((x) => x.state === "error");
+  const pct = ok ? 100 : steps.length ? Math.max(6, Math.round((done + (cur && cur.state === "doing" ? 0.5 : 0)) / steps.length * 100)) : 6;
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(st.startedAt || st.at)) / 60e3));
+  const head = live ? (cur ? cur.label + "…" : "更新を始めています…") : ok ? (st.message || (st.state === "uptodate" ? "すでに最新でした" : "更新が終わりました")) : (st.message || "更新できませんでした");
+  const who = st.tab ? `「${esc(tabName(st.tab))}」タブ` : "全体";
+  el.className = `prog${live ? " run" : ""}${ok ? " ok" : ""}${ng ? " ng" : ""}${S.progOpen ? " open" : ""}`;
+  el.innerHTML = `<div class="prog-in" role="status" aria-live="polite">
+    <button class="prog-h" type="button" data-prog aria-expanded="${S.progOpen}"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${live ? '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>' : ok ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 7v6M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>'}</svg>
+      <span class="prog-t">${esc(head)}</span><span class="prog-n">${steps.length ? `<span class="num">${Math.min(done + (live ? 1 : 0), steps.length)}/${steps.length}</span> ・ ` : ""}${who}${live ? ` ・ <span class="num">${mins}</span>分` : ""}</span></button>
+    <div class="prog-bar"><i style="width:${pct}%"></i></div>
+    <ul class="prog-steps">${steps.map((x) => `<li class="s-${esc(x.state)}"><span class="mk">${MK[x.state] || "○"}</span><b>${esc(x.label)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ""}</li>`).join("")}</ul>
+    <div class="prog-f">${S.updatedAt ? `いま表示中のニュースは <b class="num">${fmtTime(S.updatedAt)}</b> に集めたものです` : ""}${live ? "" : ` <button class="prog-x" type="button" data-proghide>閉じる</button>`}</div>
+  </div>`;
+  el.hidden = false;
+}
+const tabName = (id) => { const ms = members(id); if (ms.length) return ms[0].groupName || id.slice(2); const c = S.data && cat(id); return c ? c.name : id; };
+function onStatus(st) {
+  const prev = S.status; S.status = st || null;
+  if (!st) return;
+  const key = st.startedAt || st.at;
+  const finished = !stLive(st) && (st.state === "done" || st.state === "uptodate" || st.state === "error");
+  if (finished && prev && stLive(prev) && (prev.startedAt || prev.at) === key) {
+    store.set(K.pending, null);
+    toast(st.message || (st.state === "error" ? "更新できませんでした" : st.state === "uptodate" ? "すでに最新でした" : "ニュースを最新にしました"), 5000);
+    S.progOpen = st.state === "error";
+  }
+  if (finished && Date.now() - Date.parse(st.at || 0) < 15 * 60e3) store.set(K.pending, null);
+}
+setInterval(() => { if (S.status) paintUpd(); }, 20e3);
+const REFRESH_TASK = "trig_01MV3YdwRDEXxVbtGYFPBBer";
+const TAB_TASK = "trig_01M11VcgysuLTFVJTkGYswv4";
+const refreshBusy = () => { const p = store.get(K.pending, null); return stLive(S.status) || !!(p && Date.now() - p.at < 15 * 60e3); };
 async function startRefresh(tabId) {
   if (refreshBusy()) { toast("いま更新しています。5〜10分ほどで新しいニュースに変わります", 5000); return; }
   const mcp = await claude.use("mcp");
@@ -664,6 +799,11 @@ async function startRefresh(tabId) {
     try { if (!S.db) throw new Error("no db"); await S.db.doc("news/request").set({ tab: tabId, at: new Date().toISOString() }); }
     catch (e) { toast("更新を始められませんでした（データベースに書き込めません）", 6000); paintUpd(); return; }
   }
+  const startedAt = new Date().toISOString();
+  const queued = { state: "queued", kind: tabId ? "tab" : "all", tab: tabId || null, startedAt, at: startedAt,
+    steps: [{ label: "Claudeが作業を始めるのを待っています", state: "doing" }] };
+  try { if (S.db) { await S.db.doc("news/status").set(queued); } } catch {}
+  S.status = queued; S.progHide = null; paintUpd();
   try {
     await mcp.callTool("Claude Code Remote", "fire_trigger", input, { cache: false });
     store.set(K.pending, { at: Date.now(), from: (tabId ? fetchedOf(tabId) : S.updatedAt) || null, tab: tabId || null });
@@ -674,10 +814,17 @@ async function startRefresh(tabId) {
       : c === "not_in_manifest" || c === "approval_required" || c === "consent_required" ? "更新には、このページに許可が必要です。もう一度押して「許可」を選んでください"
       : c === "blocked_by_policy" ? "この環境では、ここから更新を始められません"
       : `更新を始められませんでした。少し待ってからもう一度押してください（${c || "unknown"}）`, 6000);
+    const failed = { ...queued, state: "error", at: new Date().toISOString(), message: "更新を始められませんでした", steps: [{ label: "Claudeに更新を頼む", state: "error", note: c || "unknown" }] };
+    try { if (S.db) await S.db.doc("news/status").set(failed); } catch {}
+    S.status = failed;
   }
   paintUpd(); render();
 }
 $("#updBtn").addEventListener("click", () => startRefresh(null));
+$("#prog").addEventListener("click", (e) => {
+  if (e.target.closest("[data-proghide]")) { S.progHide = S.status && (S.status.startedAt || S.status.at); paintProg(); return; }
+  if (e.target.closest("[data-prog]")) { S.progOpen = !S.progOpen; paintProg(); }
+});
 setInterval(paintUpd, 60e3);
 function showMsg(m) { $("#app").innerHTML = `<div class="view"><div class="card empty">${esc(m)}</div></div>`; }
 
@@ -703,7 +850,7 @@ function showDocs(docs) {
   if (docs.latest) { applyData(docs.latest); return true; }
   return false;
 }
-let liveData = false;
+let liveData = false, lastSig = "";
 (async () => {
   const cached = store.get(K.cache, null);
   const hasCache = !!(cached && showDocs(cached));
@@ -717,6 +864,11 @@ let liveData = false;
       const docs = {};
       for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
       liveData = true; clearTimeout(wait);
+      onStatus(docs.status);
+      const { status: _s, request: _r, ...rest } = docs;
+      const sig = JSON.stringify(rest);
+      if (sig === lastSig) { paintUpd(); return; }
+      lastSig = sig;
       if (showDocs(docs)) {
         store.set(K.cache, docs);
         const pend = store.get(K.pending, null);

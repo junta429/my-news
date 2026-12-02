@@ -1,0 +1,38 @@
+name: ニュースを取得
+
+# ニュースを集めて news-data ブランチに保存するだけのワークフロー（公開サイトのデプロイはしない）。
+# アプリの更新ボタン（Claude の更新タスク）から workflow_dispatch / repository_dispatch で呼ばれる。
+on:
+  schedule:
+    - cron: "17 * * * *"   # 毎時17分（UTC）。GitHub 側の都合で間引かれることがある
+  workflow_dispatch:
+  repository_dispatch:
+    types: [refresh-news]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news-fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: ニュースを取得
+        run: node scripts/fetch-news.mjs
+      - name: news-data ブランチに保存（Claude上のアプリが読み込みます）
+        run: |
+          mkdir -p /tmp/out && cp site/data/news.json /tmp/out/ && cp -r site/data/db /tmp/out/db
+          cd /tmp/out
+          git init -q -b news-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898208+github-actions[bot]@users.noreply.github.com"
+          git add news.json db && git commit -qm "news $(date -u +%FT%TZ)"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" news-data
