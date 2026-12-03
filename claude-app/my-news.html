@@ -286,7 +286,7 @@ window.addEventListener("error", (e) => { try { const el = document.getElementBy
 window.addEventListener("unhandledrejection", (e) => { try { const el = document.getElementById("app"); if (el) el.insertAdjacentHTML("afterbegin", `<div class="card empty">読み込み中にエラーが起きました：${String(e.reason && e.reason.message || e.reason).replace(/[<>&]/g, "")}</div>`); } catch {} });
 {
 const $ = (s) => document.querySelector(s);
-const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending", cache: "mynews:cache", prev: "mynews:prevLinks", added: "mynews:added", read: "mynews:read" };
+const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending", cache: "mynews:cache", prev: "mynews:prevLinks", added: "mynews:added", read: "mynews:read", hidden: "mynews:hidden", viewed: "mynews:viewed" };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -315,7 +315,7 @@ const GROUPS = { sports: "スポーツ", baseball: "スポーツ", carp: "スポ
 const groupOf = (id) => { const c = cat(id); return c && c.group ? "g-" + c.group : null; };
 const members = (tab) => (String(tab).startsWith("g-") ? S.data.categories.filter((c) => "g-" + c.group === tab) : []);
 
-const S = { read: store.get(K.read, {}), snap: { id: null, set: new Set() }, open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
+const S = { viewed: store.get(K.viewed, {}), hidden: store.get(K.hidden, {}), showOld: new Set(), read: store.get(K.read, {}), snap: { id: null, set: new Set() }, open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "#");
 
 const rel = (iso) => {
@@ -500,8 +500,8 @@ function viewHome() {
   }
   const secs = tops.map((t) => {
     const seen = new Set();
-    const chosen = picksFor(t.id).filter((i) => !pick.has(i.link) && !seen.has(i.link) && seen.add(i.link));
-    const fill = chosen.length ? [] : t.cats.flatMap(withCat).filter((i) => !pick.has(i.link) && !seen.has(i.link) && seen.add(i.link)).sort(byDate).slice(0, 4);
+    const chosen = picksFor(t.id).filter((i) => !pick.has(i.link) && !isHidden(i) && !seen.has(i.link) && seen.add(i.link));
+    const fill = chosen.length ? [] : t.cats.flatMap(withCat).filter((i) => !pick.has(i.link) && !isHidden(i) && !seen.has(i.link) && seen.add(i.link)).sort(byDate).slice(0, 4);
     const items = [...chosen, ...fill];
     if (!items.length) return "";
     const grouped = t.cats.length > 1;
@@ -535,14 +535,18 @@ function viewCategory(c, inGroup) {
   const all = withCat(c);
   const sources = [...new Set(all.map((i) => i.feed || i.source))];
   if (S.src && !sources.includes(S.src)) S.src = "";
-  const items = cluster(all.filter((i) => (!S.src || (i.feed || i.source) === S.src) && match(i)), c.id);
+  const hid = S.q || S.showOld.has(c.id) ? new Set() : hiddenSet(c.id);
+  const nHid = S.q ? 0 : all.filter((i) => hiddenSet(c.id).has(lk(i.link))).length;
+  const items = cluster(all.filter((i) => (!S.src || (i.feed || i.source) === S.src) && match(i) && !hid.has(lk(i.link))), c.id);
   const snap = openCat(c);
   const isUn = (i) => snap.has(lk(i.link)) || (i.related || []).some((r) => snap.has(lk(r.link)));
   const shown = items.slice(0, S.limit).map((i) => ({ ...i, unread: isUn(i) }));
   let last = -1; shown.forEach((i, k) => { if (i.unread) last = k; });
   const rows = shown.map((i, k) => itemRow(i, false) + (k === last && k < shown.length - 1 ? '<div class="unread-line" role="separator"><span>ここまで未読</span></div>' : "")).join("");
   const hero1 = inGroup ? "" : hero(c.id, c.name, items.length);
-  return hero1 + (rows ? `<div class="list">${rows}</div>` : `<div class="card empty">${S.q ? "見つかりませんでした" : "まだ記事がありません"}</div>`) + moreBtn(items.length);
+  const oldBtn = nHid ? `<button class="btn more" data-old="${esc(c.id)}">${S.showOld.has(c.id) ? "見た記事をまた隠す" : `前に見た記事も表示（<span class="num">${nHid}</span> 件）`}</button>` : "";
+  const empty = S.q ? "見つかりませんでした" : nHid ? "新しい記事はまだありません" : "まだ記事がありません";
+  return hero1 + (rows ? `<div class="list">${rows}</div>` : `<div class="card empty">${empty}</div>`) + moreBtn(items.length) + oldBtn;
 }
 
 function viewSaved() {
@@ -584,12 +588,13 @@ function go(tab) {
 document.addEventListener("click", (e) => {
   const r = e.target.closest("[data-refresh]");
   if (r) { startRefresh(r.dataset.refresh); return; }
-  const t = e.target.closest("[data-tab],[data-star],[data-src],[data-more],[data-sub]");
+  const t = e.target.closest("[data-tab],[data-star],[data-src],[data-more],[data-sub],[data-old]");
   if (!t) return;
   if (t.dataset.tab !== undefined) return go(t.dataset.tab);
   if (t.dataset.sub !== undefined) { markSeen(); S.sub = t.dataset.sub; S.src = ""; S.limit = 30; store.set("mynews:sub", S.sub); markSeen(); return render(); }
   if (t.dataset.src !== undefined) { S.src = t.dataset.src; S.limit = 30; return render(); }
   if (t.dataset.more !== undefined) { S.limit += 30; return render(); }
+  if (t.dataset.old !== undefined) { const id = t.dataset.old; if (S.showOld.has(id)) S.showOld.delete(id); else S.showOld.add(id); return render(); }
   const link = t.dataset.star;
   if (S.saved[link]) { delete S.saved[link]; toast("保存をやめました"); }
   else {
@@ -655,8 +660,22 @@ function saveRead() {
   const out = {};
   for (const c of S.data.categories) { const now = new Set(c.items.map((i) => lk(i.link))); out[c.id] = (S.read[c.id] || []).filter((h) => now.has(h)); }
   S.read = out; store.set(K.read, out);
+  const hid = {};
+  for (const c of S.data.categories) { const now = new Set(c.items.map((i) => lk(i.link))); hid[c.id] = (S.hidden[c.id] || []).filter((h) => now.has(h)); }
+  S.hidden = hid; store.set(K.hidden, hid);
+  const vw = {};
+  for (const c of S.data.categories) { const now = new Set(c.items.map((i) => lk(i.link))); vw[c.id] = (S.viewed[c.id] || []).filter((h) => now.has(h)); }
+  S.viewed = vw; store.set(K.viewed, vw);
 }
 const readSet = (id) => new Set(S.read[id] || []);
+// 更新ボタンを押したときに、画面で見たことのある記事は、それ以降の一覧に出さない（「前に見た記事も表示」で戻せる）
+const hiddenSet = (id) => new Set(S.hidden[id] || []);
+const isHidden = (i) => !!i.cat && (S.hidden[i.cat] || []).includes(lk(i.link));
+function hideRead(tabId) {
+  const cs = !tabId ? S.data.categories : members(tabId).length ? members(tabId) : [cat(tabId)].filter(Boolean);
+  for (const c of cs) { S.hidden[c.id] = [...new Set([...(S.hidden[c.id] || []), ...(S.viewed[c.id] || [])])]; S.showOld.delete(c.id); }
+  saveRead();
+}
 function unreadCat(id) { const c = cat(id); if (!c) return 0; const r = readSet(id); return c.items.filter((i) => !r.has(lk(i.link))).length; }
 const unreadOf = (id) => members(id).length ? members(id).reduce((n, c) => n + unreadCat(c.id), 0) : unreadCat(id);
 const unreadTotal = () => S.data.categories.reduce((n, c) => n + unreadCat(c.id), 0);
@@ -670,10 +689,10 @@ function openCat(c) {
 let readTimer = null;
 function markRead(id, hashes) {
   if (!cat(id)) return;
-  const r = readSet(id); let n = 0;
-  for (const h of hashes) if (h && !r.has(h)) { r.add(h); n++; }
+  const r = readSet(id), v = new Set(S.viewed[id] || []); let n = 0;
+  for (const h of hashes) if (h) { if (!r.has(h)) r.add(h), n++; if (!v.has(h)) v.add(h), n++; }
   if (!n) return;
-  S.read[id] = [...r];
+  S.read[id] = [...r]; S.viewed[id] = [...v];
   clearTimeout(readTimer); readTimer = setTimeout(() => { saveRead(); paintCounts(); }, 250);
 }
 // 数字だけ書きかえる（画面を描き直すとスクロール位置が動くため）
@@ -732,6 +751,7 @@ async function startRefresh(tabId) {
   try {
     await mcp.callTool("Claude Code Remote", "fire_trigger", input, { cache: false });
     store.set(K.pending, { at: Date.now(), from: (tabId ? fetchedOf(tabId) : S.updatedAt) || null, tab: tabId || null });
+    hideRead(tabId);
     toast(tabId ? "このタブの更新を始めました。5分ほどで新しいニュースに変わります" : "更新を始めました。5〜10分ほどで新しいニュースに変わります", 5000);
   } catch (e) {
     const c = e && e.code;
