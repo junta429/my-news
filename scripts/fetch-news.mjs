@@ -4,6 +4,8 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 
 const config = JSON.parse(await readFile(new URL("../feeds.json", import.meta.url), "utf8"));
 const MAX = config.maxItemsPerFeed ?? 20;
+// これより古い記事は出さない（日数）。カテゴリやフィードに maxAgeDays を書けば個別に変えられる
+const MAX_AGE_DAYS = config.maxAgeDays ?? 7;
 
 const decode = (s = "") =>
   s
@@ -107,12 +109,26 @@ async function fetchFeed(feed) {
 }
 
 const out = { title: config.title, updatedAt: new Date().toISOString(), categories: [], errors: [] };
+const nowMs = Date.now();
 for (const cat of config.categories) {
   const results = await Promise.allSettled(cat.feeds.map(fetchFeed));
   const items = [];
   results.forEach((r, i) => {
-    if (r.status === "fulfilled") items.push(...r.value);
-    else {
+    if (r.status === "fulfilled") {
+      // 古い記事を落とす。日付のない記事（公式サイトのお知らせ一覧など）は残す
+      const feed = cat.feeds[i];
+      const days = feed.maxAgeDays ?? cat.maxAgeDays ?? MAX_AGE_DAYS;
+      const cutoff = new Date(nowMs - days * 86400000).toISOString();
+      const fresh = r.value.filter((x) => !x.date || x.date >= cutoff);
+      items.push(...fresh);
+      // フィードが止まっている（中身が全部古い）ときは気づけるように記録する
+      if (r.value.length && !fresh.length) {
+        const newest = r.value.map((x) => x.date).filter(Boolean).sort().pop();
+        const msg = `${days}日以内の記事がありません（いちばん新しい記事: ${newest ? newest.slice(0, 10) : "不明"}）`;
+        out.errors.push({ feed: feed.name, error: msg });
+        console.warn(`✗ ${feed.name}: ${msg}`);
+      }
+    } else {
       out.errors.push({ feed: cat.feeds[i].name, error: String(r.reason?.message || r.reason) });
       console.warn(`✗ ${cat.feeds[i].name}: ${r.reason?.message || r.reason}`);
     }

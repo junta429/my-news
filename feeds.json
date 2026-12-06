@@ -1,6 +1,7 @@
 {
   "title": "マイニュース",
   "maxItemsPerFeed": 25,
+  "maxAgeDays": 7,
   "categories": [
     {
       "id": "carp",
@@ -179,8 +180,8 @@
       "groupName": "スポーツ",
       "feeds": [
         {
-          "name": "NHK スポーツ",
-          "url": "https://www3.nhk.or.jp/rss/news/cat7.xml"
+          "name": "Googleニュース スポーツ",
+          "url": "https://news.google.com/rss/headlines/section/topic/SPORTS?hl=ja&gl=JP&ceid=JP:ja"
         },
         {
           "name": "Yahoo!ニュース スポーツ",
@@ -296,8 +297,8 @@
       "groupName": "ビジネス",
       "feeds": [
         {
-          "name": "NHK 経済",
-          "url": "https://www3.nhk.or.jp/rss/news/cat5.xml"
+          "name": "Googleニュース ビジネス",
+          "url": "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ja&gl=JP&ceid=JP:ja"
         },
         {
           "name": "Yahoo!ニュース 経済",
@@ -667,8 +668,8 @@
       "name": "日本",
       "feeds": [
         {
-          "name": "NHK 主要ニュース",
-          "url": "https://www3.nhk.or.jp/rss/news/cat0.xml"
+          "name": "Googleニュース 国内",
+          "url": "https://news.google.com/rss/headlines/section/topic/NATION?hl=ja&gl=JP&ceid=JP:ja"
         },
         {
           "name": "Yahoo!ニュース 主要",
@@ -702,8 +703,8 @@
       "groupName": "ニュース",
       "feeds": [
         {
-          "name": "NHK 国際",
-          "url": "https://www3.nhk.or.jp/rss/news/cat6.xml"
+          "name": "Googleニュース 国際",
+          "url": "https://news.google.com/rss/headlines/section/topic/WORLD?hl=ja&gl=JP&ceid=JP:ja"
         },
         {
           "name": "Yahoo!ニュース 国際",
