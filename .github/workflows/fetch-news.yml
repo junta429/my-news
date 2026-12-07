@@ -25,6 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: 前回のデータを読む（取れなかった配信元の代わりに使う）
+        run: |
+          mkdir -p site/data
+          git fetch -q --depth=1 origin news-data && git show FETCH_HEAD:news.json > site/data/prev-news.json || echo "前回のデータなし"
       - name: ニュースを取得
         run: node scripts/fetch-news.mjs
       - name: news-data ブランチに保存（Claude上のアプリが読み込みます）
