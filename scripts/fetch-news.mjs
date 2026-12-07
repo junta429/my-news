@@ -85,13 +85,45 @@ export function parseHtmlList(html, feed) {
   return items;
 }
 
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// 混んでいる(429)・一時的な不調(5xx)は少し待ってやり直す。待ち時間は全体で RETRY_BUDGET_MS まで
+const RETRY_BUDGET_MS = 120000;
+let retryWaited = 0;
+async function getText(feed) {
+  for (let k = 0; ; k++) {
+    const res = await fetch(feed.url, {
+      headers: { "User-Agent": "my-news-app (+https://github.com/)" },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (res.ok) return res.text();
+    const ra = Number(res.headers.get("retry-after"));
+    const wait = ra > 0 && ra <= 60 ? ra * 1000 : 4000 * 2 ** k;
+    if ((res.status === 429 || res.status >= 500) && k < 3 && retryWaited + wait <= RETRY_BUDGET_MS) {
+      retryWaited += wait;
+      console.warn(`  … ${feed.name}: HTTP ${res.status}、${Math.round(wait / 1000)}秒待ってやり直します`);
+      await sleep(wait);
+      continue;
+    }
+    throw new Error(`HTTP ${res.status}`);
+  }
+}
+// Googleニュースは一度にたくさん取りに行くと 429（混雑）を返すので、1件ずつ間をあけて取る
+let googleQueue = Promise.resolve();
+function getTextPolite(feed) {
+  if (!/(^|\.)news\.google\.com$/.test(new URL(feed.url).hostname)) return getText(feed);
+  const p = googleQueue.then(() => getText(feed));
+  googleQueue = p.catch(() => {}).then(() => sleep(1500));
+  return p;
+}
+
+// 前回集めたデータ（ワークフローが news-data ブランチから site/data/prev-news.json に置く）。
+// 取れなかった配信元は、前回の記事で代わりに表示する（1回の失敗でタブが空にならないように）
+let prev = null;
+try { prev = JSON.parse(await readFile(new URL("../site/data/prev-news.json", import.meta.url), "utf8")); } catch {}
+const prevItemsOf = (catId, feedName) => ((prev?.categories || []).find((c) => c.id === catId)?.items || []).filter((i) => i.source === feedName);
+
 async function fetchFeed(feed) {
-  const res = await fetch(feed.url, {
-    headers: { "User-Agent": "my-news-app (+https://github.com/)" },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const xml = await res.text();
+  const xml = await getTextPolite(feed);
   return (feed.type === "html" ? parseHtmlList(xml, feed) : parseFeed(xml))
     .filter((i) => i.title && i.link)
     // "include" を書いたフィードは、そのキーワードを含む記事だけ残す
@@ -129,8 +161,15 @@ for (const cat of config.categories) {
         console.warn(`✗ ${feed.name}: ${msg}`);
       }
     } else {
-      out.errors.push({ feed: cat.feeds[i].name, error: String(r.reason?.message || r.reason) });
-      console.warn(`✗ ${cat.feeds[i].name}: ${r.reason?.message || r.reason}`);
+      const feed = cat.feeds[i];
+      const days = feed.maxAgeDays ?? cat.maxAgeDays ?? MAX_AGE_DAYS;
+      const cutoff = new Date(nowMs - days * 86400000).toISOString();
+      const kept = prevItemsOf(cat.id, feed.name).filter((x) => !x.date || x.date >= cutoff);
+      items.push(...kept);
+      const err = { feed: feed.name, error: String(r.reason?.message || r.reason) };
+      if (kept.length) err.kept = kept.length;
+      out.errors.push(err);
+      console.warn(`✗ ${feed.name}: ${err.error}${kept.length ? `（前回の ${kept.length} 件で代用）` : ""}`);
     }
   });
   const seen = new Set();
