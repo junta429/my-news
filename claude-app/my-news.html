@@ -834,8 +834,8 @@ function onStatus(st) {
   if (finished && Date.now() - Date.parse(st.at || 0) < 15 * 60e3) store.set(K.pending, null);
 }
 setInterval(() => { if (S.status) paintUpd(); }, 20e3);
-const REFRESH_TASK = "trig_01MV3YdwRDEXxVbtGYFPBBer";
-const TAB_TASK = "trig_01M11VcgysuLTFVJTkGYswv4";
+const REFRESH_TASK = "trig_01RkufKp4RKTrBR6twhmZAfD";
+const TAB_TASK = "trig_01Y5bq3NTN26u1FQwcCKVUuy";
 const refreshBusy = () => { const p = store.get(K.pending, null); return stLive(S.status) || !!(p && Date.now() - p.at < 15 * 60e3); };
 async function startRefresh(tabId) {
   if (refreshBusy()) { toast("いま更新しています。5〜10分ほどで新しいニュースに変わります", 5000); return; }
