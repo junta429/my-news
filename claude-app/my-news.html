@@ -792,7 +792,10 @@ function paintUpd() {
   $("#updBtn").classList.toggle("busy", busy);
   const st = S.status, steps = st && Array.isArray(st.steps) ? st.steps : [];
   const k = steps.findIndex((x) => x.state === "doing");
-  $("#updated").innerHTML = busy ? (steps.length && k >= 0 ? `更新中 <span class="num">${k + 1}/${steps.length}</span>` : "更新中…") : (S.updLabel || "—");
+  // タブだけの更新のときは、どのタブかを出す（全体の更新に見えないように）
+  const tabOnly = (st && stLive(st) && st.tab) || (pend && pend.tab) || null;
+  let who = ""; try { if (tabOnly) who = `${esc(tabName(tabOnly))}を`; } catch {}
+  $("#updated").innerHTML = busy ? (steps.length && k >= 0 ? `${who}更新中 <span class="num">${k + 1}/${steps.length}</span>` : `${who}更新中…`) : (S.updLabel || "—");
   paintProg();
 }
 const MK = { done: "✓", doing: "●", todo: "○", skip: "–", error: "✕" };
