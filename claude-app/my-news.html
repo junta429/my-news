@@ -282,13 +282,13 @@ button,input{font:inherit;color:inherit}
 /* アイコン：2トーン（薄い塗り＋線）。タブはジャンル色で光る */
 svg .d{fill:currentColor;stroke:none;opacity:.16}
 .hero-ic svg .d{opacity:.28}
-.t-home{--tc:var(--accent);--ts:var(--accent-soft)}
-.t-carp{--tc:var(--carp);--ts:var(--carp-soft)}
-.t-ai{--tc:var(--ai);--ts:var(--ai-soft)}
-.t-biz{--tc:var(--biz);--ts:var(--biz-soft)}
-.t-region{--tc:var(--region);--ts:var(--region-soft)}
-.t-ent{--tc:var(--ent);--ts:var(--ent-soft)}
-.t-general{--tc:var(--news);--ts:var(--news-soft)}
+.tk-home{--tc:var(--accent);--ts:var(--accent-soft)}
+.tk-carp{--tc:var(--carp);--ts:var(--carp-soft)}
+.tk-ai{--tc:var(--ai);--ts:var(--ai-soft)}
+.tk-biz{--tc:var(--biz);--ts:var(--biz-soft)}
+.tk-region{--tc:var(--region);--ts:var(--region-soft)}
+.tk-ent{--tc:var(--ent);--ts:var(--ent-soft)}
+.tk-general{--tc:var(--news);--ts:var(--news-soft)}
 .tabs button[aria-current="page"]{background:var(--tc,var(--accent))}
 @media (max-width:640px){
   .tabs button svg{transition:transform .2s ease}
@@ -414,7 +414,7 @@ function renderTabs() {
   $("#tabs").classList.toggle("many", tabs.length > 7);
   $("#tabs").innerHTML = tabs.map((t) => {
     const n = t.id !== S.tab && (cat(t.id) || members(t.id).length) ? unreadOf(t.id) : 0;
-    return `<button class="t-${TABKIND[t.id.replace(/^g-/, "")] || "home"}" data-tab="${esc(t.id)}" ${t.id === S.tab ? 'aria-current="page"' : ""}>${svg(ICONS[t.id.replace(/^g-/, "")] ? t.id.replace(/^g-/, "") : "other")}<span>${esc(t.name)}</span>${n ? `<span class="dot">${n > 99 ? "99+" : n}</span>` : ""}</button>`;
+    return `<button class="tk-${TABKIND[t.id.replace(/^g-/, "")] || "home"}" data-tab="${esc(t.id)}" ${t.id === S.tab ? 'aria-current="page"' : ""}>${svg(ICONS[t.id.replace(/^g-/, "")] ? t.id.replace(/^g-/, "") : "other")}<span>${esc(t.name)}</span>${n ? `<span class="dot">${n > 99 ? "99+" : n}</span>` : ""}</button>`;
   }).join("");
 }
 
