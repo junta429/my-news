@@ -264,7 +264,7 @@ window.addEventListener("error", (e) => { try { const el = document.getElementBy
 window.addEventListener("unhandledrejection", (e) => { try { const el = document.getElementById("app"); if (el) el.insertAdjacentHTML("afterbegin", `<div class="banner">読み込み中にエラーが起きました：${String(e.reason && e.reason.message || e.reason).replace(/[<>&]/g, "")}</div>`); } catch {} });
 {
 const $ = (s) => document.querySelector(s);
-const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending", cache: "mynews:cache", prev: "mynews:prevLinks", added: "mynews:added", read: "mynews:read", hidden: "mynews:hidden", viewed: "mynews:viewed" };
+const K = { saved: "mynews:saved", tab: "mynews:tab", seen: "mynews:seen", pending: "mynews:pending", cache: "mynews:cache", prev: "mynews:prevLinks", added: "mynews:added", read: "mynews:read", hidden: "mynews:hidden", viewed: "mynews:viewed", known: "mynews:known" };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -295,7 +295,7 @@ const GROUPS = { sports: "スポーツ", baseball: "スポーツ", carp: "スポ
 const groupOf = (id) => { const c = cat(id); return c && c.group ? "g-" + c.group : null; };
 const members = (tab) => (String(tab).startsWith("g-") ? S.data.categories.filter((c) => "g-" + c.group === tab) : []);
 
-const S = { gc: {}, status: null, progOpen: false, viewed: store.get(K.viewed, {}), hidden: store.get(K.hidden, {}), showOld: new Set(), read: store.get(K.read, {}), snap: { id: null, set: new Set() }, open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
+const S = { known: store.get(K.known, {}), gc: {}, status: null, progOpen: false, viewed: store.get(K.viewed, {}), hidden: store.get(K.hidden, {}), showOld: new Set(), read: store.get(K.read, {}), snap: { id: null, set: new Set() }, open: new Set(), clusters: null, weather: null, morning: null, data: null, sub: store.get("mynews:sub", ""), tab: store.get(K.tab, "home"), src: "", q: "", limit: 30, saved: {}, seen: store.get(K.seen, {}), savedRef: null };
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "#");
 
 const rel = (iso) => {
@@ -679,7 +679,7 @@ function tidy(i) {
   if (summary && summary.replace(/\s/g, "").startsWith(head)) summary = "";
   return { ...i, title, source, summary, feed };
 }
-function dedupe(a) { const seen = new Set(); return a.filter((i) => { const k = i.title.replace(/[（(][^（()）]*[)）]\s*$/, "").replace(/[\s「」『』"“”]/g, "").slice(0, 28); return !seen.has(k) && seen.add(k); }); }
+function dedupe(a) { const seen = new Set(); return a.filter((i) => { const k = i.title.normalize("NFKC").replace(/[（(][^（()）]*[)）]\s*$/, "").replace(/[\s「」『』"“”]/g, "").slice(0, 28); return !seen.has(k) && seen.add(k); }); }
 function applyData(d) {
   S.gc = {}; S.words = null;
   S.data = { ...d, categories: (d.categories || []).map((c) => ({ ...c, group: c.group || (GROUPS[c.id] ? "sports" : undefined), groupName: c.groupName || GROUPS[c.id], items: dedupe((c.items || []).map(tidy)) })) };
@@ -717,7 +717,27 @@ function initRead() {
     S.read[c.id] = old ? old.map(lk) : c.items.flatMap(keys);
     changed = true;
   }
+  if (skipOld()) changed = true;
   if (changed) saveRead();
+}
+// 未読にするのは新しく出た記事だけ。配信元を足したときや、取れなかった配信元が戻ったときに初めて入ってきた昔の記事
+// （前回集めた時刻より3時間以上前のもの）は、既読として扱う。前回から一覧にあって、まだ見ていない記事は未読のまま
+const KNOWN_FROM = "2026-12-23T11:16:41Z"; // この仕組みを入れる前に、最後に集めた時刻
+function skipOld() {
+  let added = false, moved = false;
+  for (const c of S.data.categories) {
+    const at = c.fetchedAt || S.updatedAt, last = S.known[c.id] || { at: KNOWN_FROM, keys: [] };
+    if (!at || (S.known[c.id] && at <= last.at)) continue;
+    const limit = Date.parse(last.at) - 3 * 3600e3, had = new Set(last.keys), r = readSet(c.id), n = r.size;
+    for (const i of c.items) {
+      const ks = keys(i);
+      if (i.date && Date.parse(i.date) < limit && !ks.some((h) => had.has(h) || r.has(h))) ks.forEach((h) => r.add(h));
+    }
+    if (r.size > n) { S.read[c.id] = [...r]; added = true; }
+    S.known[c.id] = { at, keys: c.items.flatMap(keys) }; moved = true;
+  }
+  if (moved) store.set(K.known, S.known);
+  return added;
 }
 function saveRead() {
   // 記事が一度配信から消えてまた出てきても既読のままにするため、いまのデータに無い記事も新しい順に600件まで覚えておく
@@ -727,7 +747,8 @@ function saveRead() {
   S.viewed = cap(S.viewed); store.set(K.viewed, S.viewed);
 }
 // 記事の目印：リンクと見出しの両方。Googleニュースは同じ記事でもリンクが変わることがあるので、見出しでも見分ける
-const keys = (i) => { const t = normT(i.title || ""); return t.length >= 8 ? [lk(i.link || ""), "t" + lk(t)] : [lk(i.link || "")]; };
+// 配信元によって全角・半角が違うことがあるので、半角にそろえた見出しでも見分ける
+const keys = (i) => { const t = normT(i.title || ""), h = normT((i.title || "").normalize("NFKC")); return t.length < 8 ? [lk(i.link || "")] : [lk(i.link || ""), "t" + lk(t), ...(h !== t ? ["t" + lk(h)] : [])]; };
 const seenIn = (set, g) => [g, ...(g.related || [])].some((x) => keys(x).some((h) => set.has(h)));
 function groupsOf(c) {
   const k = c.items.length + "|" + (c.fetchedAt || S.updatedAt) + "|" + (S.clusters ? 1 : 0);
