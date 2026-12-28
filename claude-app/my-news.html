@@ -719,7 +719,59 @@ function initRead() {
   }
   if (skipOld()) changed = true;
   if (changed) saveRead();
+  restoreUnread();
 }
+// 既読の記録は、この端末（localStorage）と自分専用のデータベースの両方に残す。
+// 端末の記録はブラウザの都合で消えることがあり、消えたまま開くと「はじめて使う端末」と同じ扱いで全部既読になってしまうため。
+// 端末に記録がないときは、データベースの記録を確かめるまで仮の状態（lost）とし、どこにも保存しない
+let lost = !Object.keys(S.read).length, readRefs = null, firstSync = false, syncTimer = null;
+const union = (a, b) => { const out = { ...(a || {}) }; for (const [id, v] of Object.entries(b || {})) if (Array.isArray(v)) out[id] = [...new Set([...(out[id] || []), ...v])]; return out; };
+async function loadRead(db, uid) {
+  const refs = { read: db.doc(`data/users/${uid}/read`), hidden: db.doc(`data/users/${uid}/hidden`) };
+  const [a, b] = await Promise.all([refs.read.get(), refs.hidden.get()]);
+  if (a.exists) {
+    const R = a.data() || {}, H = (b.exists && b.data()) || {};
+    // 仮の状態で付けた既読は捨て、その間に実際に見た記事だけ足す
+    S.read = union(R.read, lost ? S.viewed : S.read);
+    S.hidden = union(H.hidden, lost ? {} : S.hidden);
+    const known = lost ? {} : S.known;
+    S.known = { ...known };
+    for (const [id, k] of Object.entries(H.known || {})) if (!known[id] || k.at > known[id].at) S.known[id] = k;
+  } else firstSync = true;
+  const was = lost; lost = false; readRefs = refs;
+  store.set(K.known, S.known);
+  if (S.data) { if (was) S.snap = { id: null, set: new Set() }; initRead(); }
+  saveRead();
+  if (S.data) render();
+}
+// 2026-12-28：端末の記録が消えて全部既読になった分を、一度だけ未読に戻す。
+// 記録が消えたあとは hidden が空になる。前回の更新より後に出た記事のうち、画面で見ていないものだけが対象
+const LOST_FROM = "2026-12-26T14:35:08.217Z";
+function restoreUnread() {
+  if (!firstSync || !readRefs) return;
+  firstSync = false;
+  if (Object.values(S.hidden).some((a) => a && a.length)) return;
+  for (const c of S.data.categories) {
+    const v = new Set(S.viewed[c.id] || []), un = new Set();
+    for (const i of c.items) { const ks = keys(i); if (i.date > LOST_FROM && !ks.some((h) => v.has(h))) ks.forEach((h) => un.add(h)); }
+    S.read[c.id] = (S.read[c.id] || []).filter((h) => !un.has(h));
+  }
+  saveRead();
+}
+function pushRead() {
+  clearTimeout(syncTimer); syncTimer = null;
+  if (!readRefs) return;
+  const at = new Date().toISOString();
+  const jobs = [["read", { read: S.read }], ["hidden", { hidden: S.hidden, known: S.known }]];
+  for (const [k, v] of jobs) {
+    const sig = JSON.stringify(v);
+    if (pushed[k] === sig) continue;
+    pushed[k] = sig;
+    readRefs[k].set({ ...v, at }).catch(() => { if (pushed[k] === sig) pushed[k] = null; });
+  }
+}
+const pushed = {};
+document.addEventListener("visibilitychange", () => { if (document.hidden && syncTimer) pushRead(); });
 // 未読にするのは新しく出た記事だけ。配信元を足したときや、取れなかった配信元が戻ったときに初めて入ってきた昔の記事
 // （前回集めた時刻より3時間以上前のもの）は、既読として扱う。前回から一覧にあって、まだ見ていない記事は未読のまま
 const KNOWN_FROM = "2026-12-23T11:16:41Z"; // この仕組みを入れる前に、最後に集めた時刻
@@ -736,15 +788,18 @@ function skipOld() {
     if (r.size > n) { S.read[c.id] = [...r]; added = true; }
     S.known[c.id] = { at, keys: c.items.flatMap(keys) }; moved = true;
   }
-  if (moved) store.set(K.known, S.known);
+  if (moved && !lost) store.set(K.known, S.known);
   return added;
 }
 function saveRead() {
   // 記事が一度配信から消えてまた出てきても既読のままにするため、いまのデータに無い記事も新しい順に600件まで覚えておく
-  const cap = (o) => { const out = {}; for (const [id, a] of Object.entries(o || {})) if (Array.isArray(a)) out[id] = [...new Set(a)].slice(-600); return out; };
+  // いまのデータにある記事の印は、600件を超えても落とさない
+  const cap = (o) => { const out = {}; for (const [id, a] of Object.entries(o || {})) if (Array.isArray(a)) { const u = [...new Set(a)], c = u.length > 600 && S.data && cat(id), now = new Set(c ? c.items.flatMap(keys) : []); out[id] = (c ? [...u.filter((h) => !now.has(h)), ...u.filter((h) => now.has(h))] : u).slice(-600); } return out; };
+  if (lost) return;
   S.read = cap(S.read); store.set(K.read, S.read);
   S.hidden = cap(S.hidden); store.set(K.hidden, S.hidden);
   S.viewed = cap(S.viewed); store.set(K.viewed, S.viewed);
+  if (readRefs && !syncTimer) syncTimer = setTimeout(pushRead, 2000);
 }
 // 記事の目印：リンクと見出しの両方。Googleニュースは同じ記事でもリンクが変わることがあるので、見出しでも見分ける
 // 配信元によって全角・半角が違うことがあるので、半角にそろえた見出しでも見分ける
@@ -764,7 +819,7 @@ const hiddenSet = (id) => new Set(S.hidden[id] || []);
 const isHidden = (i) => !!i.cat && keys(i).some((h) => (S.hidden[i.cat] || []).includes(h));
 function hideRead(tabId) {
   const cs = !tabId ? S.data.categories : members(tabId).length ? members(tabId) : [cat(tabId)].filter(Boolean);
-  for (const c of cs) { S.hidden[c.id] = [...new Set([...(S.hidden[c.id] || []), ...(S.read[c.id] || [])])]; S.showOld.delete(c.id); }
+  for (const c of cs) { S.hidden[c.id] = [...new Set([...(S.hidden[c.id] || []), ...((lost ? S.viewed : S.read)[c.id] || [])])]; S.showOld.delete(c.id); }
   saveRead();
 }
 function unreadCat(id) { const c = cat(id); if (!c) return 0; const r = readSet(id); return groupsOf(c).filter((g) => !seenIn(r, g)).length; }
@@ -977,6 +1032,13 @@ async function readFilesDocs(ptr) {
     },
     () => { clearTimeout(wait); if (hasCache) offline(); else showMsg("ニュースを読み込めませんでした。少し待ってから開き直してください。"); }
   );
+  // 既読の記録を読み込む。失敗したら間をあけてやり直す
+  const userReady = claude.use("user").then((u) => (u ? u.id() : null)).catch(() => null);
+  const syncRead = async (n) => {
+    try { const id = await userReady; if (!id) return; await loadRead(db, id); }
+    catch { if (n < 6) setTimeout(() => syncRead(n + 1), 5000 * 2 ** n); }
+  };
+  const readReady = Promise.race([syncRead(0), new Promise((ok) => setTimeout(ok, 5000))]);
   let ingestSeq = 0;
   async function ingest(docs0) {
       const seq = ++ingestSeq;
@@ -985,6 +1047,7 @@ async function readFilesDocs(ptr) {
         try { docs = { ...docs0, ...(await readFilesDocs(docs0.files)) }; S.filesErr = null; }
         catch (e) { S.filesErr = (e && e.code) || "unavailable"; }
       } else S.filesErr = null;
+      if (lost) await readReady;
       if (seq !== ingestSeq) return;
       const errChanged = S.filesErr !== S.filesErrShown; S.filesErrShown = S.filesErr;
       onStatus(docs.status);
@@ -1001,8 +1064,7 @@ async function readFilesDocs(ptr) {
       if (!hasCache) showMsg("ニュースを準備中です。しばらくしてから開き直してください。");
   }
   S.saved = store.get(K.saved, {});
-  const user = await claude.use("user");
-  const uid = user ? await user.id() : null;
+  const uid = await userReady;
   if (uid) {
     S.savedRef = db.doc(`data/users/${uid}/saved`);
     try {
